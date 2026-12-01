@@ -6,7 +6,7 @@
 #define ITENS_POR_PAGINA 5
 
 typedef struct no_historico {
-    Chamado *dados;              // Ponteiro para o chamado alocado uma única vez
+    Chamado *dados;
     struct no_historico *ant;
     struct no_historico *prox;
 } NoHistorico;
@@ -19,6 +19,7 @@ typedef struct {
 
 void inicializar_historico(HistoricoChamados *hist);
 
+// Retorno: 1 = registrou, 0 = sem memoria
 int registrar_no_historico(HistoricoChamados *hist, Chamado *chm);
 void navegar_historico(HistoricoChamados *hist);
 
@@ -29,4 +30,4 @@ void consultar_historico_por_tipo(HistoricoChamados *hist, TipoChamado tipo);
 
 void liberar_historico(HistoricoChamados *hist);
 
-#endif 
+#endif

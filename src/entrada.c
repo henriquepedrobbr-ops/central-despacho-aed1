@@ -5,7 +5,9 @@
 
 static void descartar_resto_da_linha(void) {
     int c;
-    while ((c = getchar()) != '\n' && c != EOF);
+    while ((c = getchar()) != '\n' && c != EOF) {
+        // so joga fora o resto da linha
+    }
 }
 
 int ler_int(const char *msg, int min, int max, int *valor) {
@@ -14,19 +16,21 @@ int ler_int(const char *msg, int min, int max, int *valor) {
     for (;;) {
         printf("%s", msg);
         if (fgets(buf, sizeof(buf), stdin) == NULL) {
-            return 0; // EOF
+            return 0;
         }
 
         size_t n = strlen(buf);
         if (n == sizeof(buf) - 1 && buf[n - 1] != '\n') {
-            descartar_resto_da_linha(); // linha longa demais
+            descartar_resto_da_linha();
             printf("Entrada invalida.\n");
             continue;
         }
 
         char *fim;
         long v = strtol(buf, &fim, 10);
-        while (*fim == ' ' || *fim == '\t' || *fim == '\r') fim++;
+        while (*fim == ' ' || *fim == '\t' || *fim == '\r') {
+            fim++;
+        }
 
         if (fim != buf && (*fim == '\n' || *fim == '\0') && v >= min && v <= max) {
             *valor = (int) v;
@@ -37,18 +41,23 @@ int ler_int(const char *msg, int min, int max, int *valor) {
 }
 
 int ler_texto(const char *msg, char *dest, size_t tam) {
+    if (dest == NULL || tam < 2) {
+        return 0;
+    }
+
     for (;;) {
         printf("%s", msg);
         if (fgets(dest, (int) tam, stdin) == NULL) {
-            return 0; // EOF
+            return 0;
         }
 
         size_t n = strlen(dest);
         if (n > 0 && dest[n - 1] == '\n') {
             dest[--n] = '\0';
         } else if (n == tam - 1) {
-            descartar_resto_da_linha(); // excesso descartado
+            descartar_resto_da_linha();
         }
+
         while (n > 0 && dest[n - 1] == '\r') {
             dest[--n] = '\0';
         }
@@ -60,10 +69,10 @@ int ler_texto(const char *msg, char *dest, size_t tam) {
                 break;
             }
         }
+
         if (tem_conteudo) {
             return 1;
         }
         printf("O texto nao pode ser vazio.\n");
     }
 }
-

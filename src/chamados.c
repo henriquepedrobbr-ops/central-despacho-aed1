@@ -14,21 +14,23 @@ static UrgenciaChamado calcular_urgencia(TipoChamado tipo_chm, TipoInstalacao ti
 }
 
 TipoEquipe tipo_equipe_necessario(TipoChamado tipo) {
-    return (tipo == CHM_FIO_CAIDO) ? EQP_LINHA_VIVA : EQP_REDE;
+    if (tipo == CHM_FIO_CAIDO) {
+        return EQP_LINHA_VIVA;
+    }
+    return EQP_REDE;
 }
 
 static void enfileirar(FilaChamados *fila, NoFila *novo) {
     novo->prox = NULL;
     if (fila->fim == NULL) {
         fila->inicio = novo;
-        fila->fim = novo;
     } else {
         fila->fim->prox = novo;
-        fila->fim = novo;
     }
+    fila->fim = novo;
 }
 
-// Desliga o nó 'atual' da fila (anterior é o nó que o precede, ou NULL). Não libera o nó.
+// Tira o no da fila, mas nao libera a memoria dele.
 static void desligar_no(FilaChamados *fila, NoFila *anterior, NoFila *atual) {
     if (anterior == NULL) {
         fila->inicio = atual->prox;
@@ -67,8 +69,7 @@ Chamado* abrir_chamado(CentralChamados *central, NoAVL *raiz_instalacoes, int uc
         return NULL;
     }
 
-    // Invariante: instalação sem energia <=> existe chamado aberto ou em atendimento.
-    // Isso evita varrer as filas (O(n)) a cada chamado: a checagem é O(log n) da busca na AVL.
+    // Sem energia quer dizer que essa UC ja tem chamado aberto ou em atendimento.
     if (inst->status == INST_SEM_ENERGIA) {
         *codigo_erro = 2;
         return NULL;
@@ -86,7 +87,7 @@ Chamado* abrir_chamado(CentralChamados *central, NoAVL *raiz_instalacoes, int uc
     novo->uc_instalacao = uc;
     novo->tipo = tipo;
     novo->urgencia = calcular_urgencia(tipo, inst->tipo);
-    novo->nome_equipe[0] = '\0'; // Fica vazio até o chamado ser despachado
+    novo->nome_equipe[0] = '\0';
     novo->status = STATUS_CHM_ABERTO;
 
     inst->status = INST_SEM_ENERGIA;
@@ -98,40 +99,47 @@ Chamado* abrir_chamado(CentralChamados *central, NoAVL *raiz_instalacoes, int uc
     return novo;
 }
 
-Chamado* consultar_proximo_chamado(CentralChamados *central) {
-    for (int i = 0; i < NUM_NIVEIS_URGENCIA; i++) {
-        if (central->filas[i].inicio != NULL) {
-            return central->filas[i].inicio->dados;
-        }
+Chamado* consultar_chamado_nivel(CentralChamados *central, int nivel) {
+    if (nivel < 0 || nivel >= NUM_NIVEIS_URGENCIA) {
+        return NULL;
     }
-    return NULL;
+    if (central->filas[nivel].inicio == NULL) {
+        return NULL;
+    }
+    return central->filas[nivel].inicio->dados;
 }
 
-Chamado* remover_proximo_chamado(CentralChamados *central) {
+Chamado* consultar_proximo_chamado(CentralChamados *central) {
     for (int i = 0; i < NUM_NIVEIS_URGENCIA; i++) {
-        FilaChamados *fila = &central->filas[i];
-        if (fila->inicio != NULL) {
-            NoFila *removido = fila->inicio;
-            Chamado *chm = removido->dados;
-            desligar_no(fila, NULL, removido);
-            free(removido); // Libera apenas o nó da fila; a struct Chamado continua viva
+        Chamado *chm = consultar_chamado_nivel(central, i);
+        if (chm != NULL) {
             return chm;
         }
     }
     return NULL;
 }
 
-Chamado* remover_proximo_para_tipos(CentralChamados *central, int tem_linha_viva, int tem_rede) {
-    // Invariante: urgência 1 (fila 0) é sempre fio caído, que exige linha viva; as filas de
-    // urgência 2 e 3 só têm chamados que exigem equipe de rede. Assim, cada fila é inteira
-    // compatível ou inteira incompatível, e basta olhar a cabeça de cada uma: O(1).
+Chamado* remover_chamado_nivel(CentralChamados *central, int nivel) {
+    if (nivel < 0 || nivel >= NUM_NIVEIS_URGENCIA) {
+        return NULL;
+    }
+
+    FilaChamados *fila = &central->filas[nivel];
+    if (fila->inicio == NULL) {
+        return NULL;
+    }
+
+    NoFila *removido = fila->inicio;
+    Chamado *chm = removido->dados;
+    desligar_no(fila, NULL, removido);
+    free(removido); // o Chamado continua na memoria, so o no da fila sai
+    return chm;
+}
+
+Chamado* remover_proximo_chamado(CentralChamados *central) {
     for (int i = 0; i < NUM_NIVEIS_URGENCIA; i++) {
-        int fila_atendivel = (i == URGENCIA_RISCO_VIDA - 1) ? tem_linha_viva : tem_rede;
-        if (fila_atendivel && central->filas[i].inicio != NULL) {
-            NoFila *removido = central->filas[i].inicio;
-            Chamado *chm = removido->dados;
-            desligar_no(&central->filas[i], NULL, removido);
-            free(removido);
+        Chamado *chm = remover_chamado_nivel(central, i);
+        if (chm != NULL) {
             return chm;
         }
     }
@@ -147,7 +155,6 @@ Chamado* cancelar_chamado(CentralChamados *central, NoAVL *raiz_instalacoes, int
         while (atual != NULL) {
             if (atual->dados->uc_instalacao == uc) {
                 Chamado *chm = atual->dados;
-
                 desligar_no(fila, anterior, atual);
                 free(atual);
 
@@ -156,8 +163,7 @@ Chamado* cancelar_chamado(CentralChamados *central, NoAVL *raiz_instalacoes, int
                 if (inst != NULL) {
                     inst->status = INST_COM_ENERGIA;
                 }
-
-                return chm; // Retorna o ponteiro para ser enviado ao Histórico (Módulo 4)
+                return chm; // o main manda esse chamado para o historico
             }
             anterior = atual;
             atual = atual->prox;
@@ -168,6 +174,7 @@ Chamado* cancelar_chamado(CentralChamados *central, NoAVL *raiz_instalacoes, int
 
 void listar_chamados_pendentes(CentralChamados *central) {
     int encontrou = 0;
+
     for (int i = 0; i < NUM_NIVEIS_URGENCIA; i++) {
         NoFila *atual = central->filas[i].inicio;
         while (atual != NULL) {
@@ -179,6 +186,7 @@ void listar_chamados_pendentes(CentralChamados *central) {
             atual = atual->prox;
         }
     }
+
     if (!encontrou) {
         printf("Nenhum chamado pendente na fila.\n");
     }

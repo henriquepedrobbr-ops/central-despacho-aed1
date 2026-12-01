@@ -5,8 +5,14 @@
 #include "entrada.h"
 #include "nomes.h"
 
-static void imprimir_chamado_historico(const Chamado *chm) {
-    const char *equipe = (chm->nome_equipe[0] != '\0') ? chm->nome_equipe : "Nenhuma (Cancelado antes do despacho)";
+static void imprimir_chamado(const Chamado *chm) {
+    const char *equipe;
+    if (chm->nome_equipe[0] != '\0') {
+        equipe = chm->nome_equipe;
+    } else {
+        equipe = "Nenhuma (cancelado antes do despacho)";
+    }
+
     printf("UC: %d | Problema: %s | Urgencia: %d | Status: %s | Equipe: %s\n",
            chm->uc_instalacao,
            nome_tipo_chamado(chm->tipo),
@@ -22,23 +28,25 @@ void inicializar_historico(HistoricoChamados *hist) {
 }
 
 int registrar_no_historico(HistoricoChamados *hist, Chamado *chm) {
-    if (chm == NULL) return 0;
+    if (chm == NULL) {
+        return 0;
+    }
 
     NoHistorico *novo = (NoHistorico*) malloc(sizeof(NoHistorico));
-    if (novo == NULL) return 0;
+    if (novo == NULL) {
+        return 0;
+    }
 
     novo->dados = chm;
-    novo->prox = NULL;
     novo->ant = hist->fim;
+    novo->prox = NULL;
 
     if (hist->fim == NULL) {
         hist->inicio = novo;
-        hist->fim = novo;
     } else {
         hist->fim->prox = novo;
-        hist->fim = novo;
     }
-
+    hist->fim = novo;
     hist->total++;
     return 1;
 }
@@ -50,43 +58,43 @@ void navegar_historico(HistoricoChamados *hist) {
     }
 
     NoHistorico *inicio_pagina = hist->inicio;
-    int pagina_atual = 1;
+    int pagina = 1;
     int total_paginas = (hist->total + ITENS_POR_PAGINA - 1) / ITENS_POR_PAGINA;
-    int opcao = -1;
+    int opcao;
 
     do {
         printf("\n==================================================\n");
         printf("   HISTORICO DE CHAMADOS - Pagina %d de %d (Total: %d)\n",
-               pagina_atual, total_paginas, hist->total);
+               pagina, total_paginas, hist->total);
         printf("==================================================\n");
 
         NoHistorico *atual = inicio_pagina;
         for (int i = 0; i < ITENS_POR_PAGINA && atual != NULL; i++) {
-            printf("%d. ", (pagina_atual - 1) * ITENS_POR_PAGINA + i + 1);
-            imprimir_chamado_historico(atual->dados);
+            printf("%d. ", (pagina - 1) * ITENS_POR_PAGINA + i + 1);
+            imprimir_chamado(atual->dados);
             atual = atual->prox;
         }
 
         printf("\nNavegacao: [1] Pagina Anterior | [2] Proxima Pagina | [0] Sair\n");
         if (!ler_int("Escolha: ", 0, 2, &opcao)) {
-            opcao = 0; // EOF: sai da navegacao
+            break; // fim da entrada
         }
 
         if (opcao == 1) {
-            if (pagina_atual > 1) {
+            if (pagina > 1) {
                 for (int i = 0; i < ITENS_POR_PAGINA && inicio_pagina->ant != NULL; i++) {
                     inicio_pagina = inicio_pagina->ant;
                 }
-                pagina_atual--;
+                pagina--;
             } else {
                 printf("Voce ja esta na primeira pagina.\n");
             }
         } else if (opcao == 2) {
-            if (pagina_atual < total_paginas) {
-                for (int i = 0; i < ITENS_POR_PAGINA && inicio_pagina != NULL; i++) {
+            if (pagina < total_paginas) {
+                for (int i = 0; i < ITENS_POR_PAGINA && inicio_pagina->prox != NULL; i++) {
                     inicio_pagina = inicio_pagina->prox;
                 }
-                pagina_atual++;
+                pagina++;
             } else {
                 printf("Voce ja esta na ultima pagina.\n");
             }
@@ -94,7 +102,6 @@ void navegar_historico(HistoricoChamados *hist) {
     } while (opcao != 0);
 }
 
-// Consulta 1: Chamados atendidos por uma equipe
 void consultar_historico_por_equipe(HistoricoChamados *hist, const char *nome_equipe) {
     NoHistorico *atual = hist->inicio;
     int encontrados = 0;
@@ -102,7 +109,7 @@ void consultar_historico_por_equipe(HistoricoChamados *hist, const char *nome_eq
     printf("\n--- Historico da Equipe '%s' ---\n", nome_equipe);
     while (atual != NULL) {
         if (strcmp(atual->dados->nome_equipe, nome_equipe) == 0) {
-            imprimir_chamado_historico(atual->dados);
+            imprimir_chamado(atual->dados);
             encontrados++;
         }
         atual = atual->prox;
@@ -113,7 +120,6 @@ void consultar_historico_por_equipe(HistoricoChamados *hist, const char *nome_eq
     }
 }
 
-// Consulta 2: Chamados de uma instalação
 void consultar_historico_por_uc(HistoricoChamados *hist, int uc) {
     NoHistorico *atual = hist->inicio;
     int encontrados = 0;
@@ -121,7 +127,7 @@ void consultar_historico_por_uc(HistoricoChamados *hist, int uc) {
     printf("\n--- Historico da Instalacao UC %d ---\n", uc);
     while (atual != NULL) {
         if (atual->dados->uc_instalacao == uc) {
-            imprimir_chamado_historico(atual->dados);
+            imprimir_chamado(atual->dados);
             encontrados++;
         }
         atual = atual->prox;
@@ -132,7 +138,6 @@ void consultar_historico_por_uc(HistoricoChamados *hist, int uc) {
     }
 }
 
-// Consulta 3: Chamados cancelados
 void consultar_historico_cancelados(HistoricoChamados *hist) {
     NoHistorico *atual = hist->inicio;
     int encontrados = 0;
@@ -140,7 +145,7 @@ void consultar_historico_cancelados(HistoricoChamados *hist) {
     printf("\n--- Historico de Chamados Cancelados ---\n");
     while (atual != NULL) {
         if (atual->dados->status == STATUS_CHM_CANCELADO) {
-            imprimir_chamado_historico(atual->dados);
+            imprimir_chamado(atual->dados);
             encontrados++;
         }
         atual = atual->prox;
@@ -151,7 +156,6 @@ void consultar_historico_cancelados(HistoricoChamados *hist) {
     }
 }
 
-// Consulta 4: Chamados por tipo
 void consultar_historico_por_tipo(HistoricoChamados *hist, TipoChamado tipo) {
     NoHistorico *atual = hist->inicio;
     int encontrados = 0;
@@ -159,7 +163,7 @@ void consultar_historico_por_tipo(HistoricoChamados *hist, TipoChamado tipo) {
     printf("\n--- Historico por Tipo (%s) ---\n", nome_tipo_chamado(tipo));
     while (atual != NULL) {
         if (atual->dados->tipo == tipo) {
-            imprimir_chamado_historico(atual->dados);
+            imprimir_chamado(atual->dados);
             encontrados++;
         }
         atual = atual->prox;
@@ -174,14 +178,12 @@ void liberar_historico(HistoricoChamados *hist) {
     NoHistorico *atual = hist->inicio;
     while (atual != NULL) {
         NoHistorico *prox = atual->prox;
-        free(atual->dados); // Libera a struct Chamado alocada na abertura
-        free(atual);        // Libera o nó da lista dupla
+        free(atual->dados);
+        free(atual);
         atual = prox;
     }
+
     hist->inicio = NULL;
     hist->fim = NULL;
     hist->total = 0;
 }
-
-
-

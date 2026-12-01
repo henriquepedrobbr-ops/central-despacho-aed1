@@ -6,7 +6,7 @@
 #include "chamados.h"
 
 typedef struct no_equipe {
-    Equipe *dados;           // Ponteiro para a equipe alocada uma única vez
+    Equipe *dados;
     struct no_equipe *prox;
 } NoEquipe;
 
@@ -19,11 +19,14 @@ typedef struct {
 
 void inicializar_gestao_equipes(GestaoEquipes *gestao);
 
-// Operações principais do Módulo 3
+// Retorno: 1 = cadastrou, 0 = nome repetido, -1 = erro de alocacao
 int cadastrar_equipe(GestaoEquipes *gestao, Equipe *nova_equipe);
 Equipe* consultar_equipe_por_nome(GestaoEquipes *gestao, const char *nome);
 Equipe* consultar_equipe_por_uc(GestaoEquipes *gestao, int uc);
+
+// Retorno: 1 = despachou, 0 = fila vazia, -1 = nenhuma equipe compativel
 int despachar_proximo_chamado(GestaoEquipes *gestao, CentralChamados *central);
+
 Chamado* finalizar_atendimento_equipe(GestaoEquipes *gestao, NoAVL *raiz_instalacoes, const char *nome_equipe);
 
 void listar_todas_equipes(GestaoEquipes *gestao);
@@ -32,4 +35,4 @@ void listar_equipes_em_atendimento(GestaoEquipes *gestao);
 
 void liberar_gestao_equipes(GestaoEquipes *gestao);
 
-#endif 
+#endif

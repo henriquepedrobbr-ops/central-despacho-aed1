@@ -11,11 +11,11 @@
 #define MSG_TIPO_INST "Tipo (1-Residencial, 2-Comercial, 3-Industrial, 4-Servico Essencial): "
 #define MSG_TIPO_CHM  "Problema (1-Fio caido, 2-Poste danificado, 3-Transformador com defeito, 4-Falta de energia): "
 
-// Todas as leituras retornam 0 em EOF: os menus então saem em cascata
-// e o main libera a memória normalmente.
-
+// Se ler_int ou ler_texto retornarem 0 (fim do arquivo), os menus vao
+// retornando e o main libera tudo no final.
 static void menu_instalacoes(NoAVL **raiz) {
-    int opcao = -1;
+    int opcao;
+
     do {
         printf("\n--- GERENCIAR INSTALACOES (MODULO 1) ---\n");
         printf("1. Cadastrar instalacao\n");
@@ -25,7 +25,9 @@ static void menu_instalacoes(NoAVL **raiz) {
         printf("5. Listar instalacoes sem energia\n");
         printf("6. Listar instalacoes por tipo\n");
         printf("0. Voltar\n");
-        if (!ler_int("Escolha uma opcao: ", 0, 6, &opcao)) return;
+        if (!ler_int("Escolha uma opcao: ", 0, 6, &opcao)) {
+            return;
+        }
 
         if (opcao == 1) {
             Instalacao *nova = (Instalacao*) malloc(sizeof(Instalacao));
@@ -34,18 +36,18 @@ static void menu_instalacoes(NoAVL **raiz) {
                 continue;
             }
 
-            int tipo_int;
+            int tipo;
             if (!ler_int("Numero da UC: ", 1, MAX_UC, &nova->uc) ||
                 !ler_texto("Nome do titular: ", nova->nome_titular, sizeof(nova->nome_titular)) ||
-                !ler_int(MSG_TIPO_INST, 1, 4, &tipo_int)) {
+                !ler_int(MSG_TIPO_INST, 1, 4, &tipo)) {
                 free(nova);
                 return;
             }
 
-            nova->tipo = (TipoInstalacao) tipo_int;
+            nova->tipo = (TipoInstalacao) tipo;
             nova->status = INST_COM_ENERGIA;
 
-            int sucesso = 0;
+            int sucesso;
             *raiz = inserir_instalacao(*raiz, nova, &sucesso);
             if (sucesso == 1) {
                 printf("Instalacao UC %d cadastrada com sucesso!\n", nova->uc);
@@ -59,34 +61,42 @@ static void menu_instalacoes(NoAVL **raiz) {
 
         } else if (opcao == 2) {
             int uc;
-            if (!ler_int("Digite a UC para busca: ", 1, MAX_UC, &uc)) return;
-            Instalacao *inst = buscar_instalacao(*raiz, uc);
-            if (inst != NULL) {
-                printf("\n[Encontrada] UC: %d | Titular: %s | Tipo: %s | Status: %s\n",
-                       inst->uc, inst->nome_titular, nome_tipo_instalacao(inst->tipo),
-                       inst->status == INST_COM_ENERGIA ? "Com energia" : "Sem energia");
-            } else {
-                printf("Instalacao UC %d nao encontrada.\n", uc);
-            }
-
-        } else if (opcao == 3) {
-            int uc, tipo_int;
-            char novo_titular[100];
-            if (!ler_int("Digite a UC para atualizar: ", 1, MAX_UC, &uc) ||
-                !ler_texto("Novo nome do titular: ", novo_titular, sizeof(novo_titular)) ||
-                !ler_int(MSG_TIPO_INST, 1, 4, &tipo_int)) {
+            if (!ler_int("Digite a UC para busca: ", 1, MAX_UC, &uc)) {
                 return;
             }
 
-            if (atualizar_instalacao(*raiz, uc, novo_titular, (TipoInstalacao) tipo_int)) {
+            Instalacao *inst = buscar_instalacao(*raiz, uc);
+            if (inst == NULL) {
+                printf("Instalacao UC %d nao encontrada.\n", uc);
+            } else {
+                printf("\n[Encontrada] UC: %d | Titular: %s | Tipo: %s | Status: %s\n",
+                       inst->uc,
+                       inst->nome_titular,
+                       nome_tipo_instalacao(inst->tipo),
+                       inst->status == INST_COM_ENERGIA ? "Com energia" : "Sem energia");
+            }
+
+        } else if (opcao == 3) {
+            int uc, tipo;
+            char novo_titular[100];
+            if (!ler_int("Digite a UC para atualizar: ", 1, MAX_UC, &uc) ||
+                !ler_texto("Novo nome do titular: ", novo_titular, sizeof(novo_titular)) ||
+                !ler_int(MSG_TIPO_INST, 1, 4, &tipo)) {
+                return;
+            }
+
+            if (atualizar_instalacao(*raiz, uc, novo_titular, (TipoInstalacao) tipo)) {
                 printf("Instalacao atualizada com sucesso!\n");
             } else {
                 printf("Instalacao UC %d nao encontrada.\n", uc);
             }
 
         } else if (opcao == 4) {
-            int uc, sucesso = 0;
-            if (!ler_int("Digite a UC para remover: ", 1, MAX_UC, &uc)) return;
+            int uc, sucesso;
+            if (!ler_int("Digite a UC para remover: ", 1, MAX_UC, &uc)) {
+                return;
+            }
+
             *raiz = remover_instalacao(*raiz, uc, &sucesso);
             if (sucesso == 1) {
                 printf("Instalacao UC %d removida com sucesso!\n", uc);
@@ -102,16 +112,19 @@ static void menu_instalacoes(NoAVL **raiz) {
             printf("Total sem energia: %d\n", contar_instalacoes_sem_energia(*raiz));
 
         } else if (opcao == 6) {
-            int tipo_int;
-            if (!ler_int(MSG_TIPO_INST, 1, 4, &tipo_int)) return;
-            printf("\n--- INSTALACOES DO TIPO %s ---\n", nome_tipo_instalacao((TipoInstalacao) tipo_int));
-            listar_instalacoes_por_tipo(*raiz, (TipoInstalacao) tipo_int);
+            int tipo;
+            if (!ler_int(MSG_TIPO_INST, 1, 4, &tipo)) {
+                return;
+            }
+            printf("\n--- INSTALACOES DO TIPO %s ---\n", nome_tipo_instalacao((TipoInstalacao) tipo));
+            listar_instalacoes_por_tipo(*raiz, (TipoInstalacao) tipo);
         }
     } while (opcao != 0);
 }
 
 static void menu_equipes(GestaoEquipes *gestao) {
-    int opcao = -1;
+    int opcao;
+
     do {
         printf("\n--- GERENCIAR EQUIPES (MODULO 3) ---\n");
         printf("1. Cadastrar nova equipe\n");
@@ -119,7 +132,9 @@ static void menu_equipes(GestaoEquipes *gestao) {
         printf("3. Consultar equipe pelo nome\n");
         printf("4. Consultar qual equipe atende uma UC\n");
         printf("0. Voltar\n");
-        if (!ler_int("Escolha uma opcao: ", 0, 4, &opcao)) return;
+        if (!ler_int("Escolha uma opcao: ", 0, 4, &opcao)) {
+            return;
+        }
 
         if (opcao == 1) {
             Equipe *nova = (Equipe*) malloc(sizeof(Equipe));
@@ -128,18 +143,18 @@ static void menu_equipes(GestaoEquipes *gestao) {
                 continue;
             }
 
-            int tipo_int;
+            int tipo;
             if (!ler_texto("Nome da equipe (ex: Equipe 01): ", nova->nome, sizeof(nova->nome)) ||
-                !ler_int("Especialidade (1-Linha viva, 2-Rede): ", 1, 2, &tipo_int)) {
+                !ler_int("Especialidade (1-Linha viva, 2-Rede): ", 1, 2, &tipo)) {
                 free(nova);
                 return;
             }
-            nova->tipo = (TipoEquipe) tipo_int;
+            nova->tipo = (TipoEquipe) tipo;
 
-            int res = cadastrar_equipe(gestao, nova);
-            if (res == 1) {
+            int resultado = cadastrar_equipe(gestao, nova);
+            if (resultado == 1) {
                 printf("Equipe '%s' cadastrada com sucesso!\n", nova->nome);
-            } else if (res == 0) {
+            } else if (resultado == 0) {
                 printf("Erro: Ja existe uma equipe com o nome '%s'.\n", nova->nome);
                 free(nova);
             } else {
@@ -152,32 +167,39 @@ static void menu_equipes(GestaoEquipes *gestao) {
 
         } else if (opcao == 3) {
             char nome[50];
-            if (!ler_texto("Nome da equipe: ", nome, sizeof(nome))) return;
-            Equipe *eqp = consultar_equipe_por_nome(gestao, nome);
-            if (eqp != NULL) {
-                printf("Equipe: %s | Tipo: %s | Status: %s\n",
-                       eqp->nome,
-                       nome_tipo_equipe(eqp->tipo),
-                       eqp->status == EQP_DISPONIVEL ? "Disponivel" : "Em atendimento");
-            } else {
+            if (!ler_texto("Nome da equipe: ", nome, sizeof(nome))) {
+                return;
+            }
+
+            Equipe *equipe = consultar_equipe_por_nome(gestao, nome);
+            if (equipe == NULL) {
                 printf("Equipe '%s' nao encontrada.\n", nome);
+            } else {
+                printf("Equipe: %s | Tipo: %s | Status: %s\n",
+                       equipe->nome,
+                       nome_tipo_equipe(equipe->tipo),
+                       equipe->status == EQP_DISPONIVEL ? "Disponivel" : "Em atendimento");
             }
 
         } else if (opcao == 4) {
             int uc;
-            if (!ler_int("Digite a UC da instalacao: ", 1, MAX_UC, &uc)) return;
-            Equipe *eqp = consultar_equipe_por_uc(gestao, uc);
-            if (eqp != NULL) {
-                printf("A UC %d esta sendo atendida pela equipe '%s'.\n", uc, eqp->nome);
-            } else {
+            if (!ler_int("Digite a UC da instalacao: ", 1, MAX_UC, &uc)) {
+                return;
+            }
+
+            Equipe *equipe = consultar_equipe_por_uc(gestao, uc);
+            if (equipe == NULL) {
                 printf("Nenhuma equipe esta atendendo a UC %d no momento.\n", uc);
+            } else {
+                printf("A UC %d esta sendo atendida pela equipe '%s'.\n", uc, equipe->nome);
             }
         }
     } while (opcao != 0);
 }
 
 static void menu_historico(HistoricoChamados *historico) {
-    int opcao = -1;
+    int opcao;
+
     do {
         printf("\n--- HISTORICO DE ATENDIMENTOS (MODULO 4) ---\n");
         printf("1. Navegar pelo historico (paginas de %d chamados)\n", ITENS_POR_PAGINA);
@@ -186,34 +208,43 @@ static void menu_historico(HistoricoChamados *historico) {
         printf("4. Consultar chamados cancelados\n");
         printf("5. Consultar chamados por tipo de problema\n");
         printf("0. Voltar\n");
-        if (!ler_int("Escolha uma opcao: ", 0, 5, &opcao)) return;
+        if (!ler_int("Escolha uma opcao: ", 0, 5, &opcao)) {
+            return;
+        }
 
         if (opcao == 1) {
             navegar_historico(historico);
 
         } else if (opcao == 2) {
             char nome_equipe[50];
-            if (!ler_texto("Digite o nome da equipe: ", nome_equipe, sizeof(nome_equipe))) return;
+            if (!ler_texto("Digite o nome da equipe: ", nome_equipe, sizeof(nome_equipe))) {
+                return;
+            }
             consultar_historico_por_equipe(historico, nome_equipe);
 
         } else if (opcao == 3) {
             int uc;
-            if (!ler_int("Digite a UC da instalacao: ", 1, MAX_UC, &uc)) return;
+            if (!ler_int("Digite a UC da instalacao: ", 1, MAX_UC, &uc)) {
+                return;
+            }
             consultar_historico_por_uc(historico, uc);
 
         } else if (opcao == 4) {
             consultar_historico_cancelados(historico);
 
         } else if (opcao == 5) {
-            int tipo_int;
-            if (!ler_int(MSG_TIPO_CHM, 1, 4, &tipo_int)) return;
-            consultar_historico_por_tipo(historico, (TipoChamado) tipo_int);
+            int tipo;
+            if (!ler_int(MSG_TIPO_CHM, 1, 4, &tipo)) {
+                return;
+            }
+            consultar_historico_por_tipo(historico, (TipoChamado) tipo);
         }
     } while (opcao != 0);
 }
 
 static void menu_abertura(CentralChamados *central, NoAVL *raiz_instalacoes, GestaoEquipes *gestao, HistoricoChamados *historico) {
-    int opcao = -1;
+    int opcao;
+
     do {
         printf("\n=== FASE DE ABERTURA (Atendimento ao Cliente) ===\n");
         printf("1. Receber ligacao (Abrir novo chamado)\n");
@@ -222,16 +253,18 @@ static void menu_abertura(CentralChamados *central, NoAVL *raiz_instalacoes, Ges
         printf("4. Consultar proximo chamado da fila\n");
         printf("5. Listar todos os chamados pendentes\n");
         printf("0. Voltar ao menu principal\n");
-        if (!ler_int("Escolha uma opcao: ", 0, 5, &opcao)) return;
+        if (!ler_int("Escolha uma opcao: ", 0, 5, &opcao)) {
+            return;
+        }
 
         if (opcao == 1) {
-            int uc, tipo_int, erro = 0;
+            int uc, tipo, erro;
             if (!ler_int("UC da instalacao: ", 1, MAX_UC, &uc) ||
-                !ler_int(MSG_TIPO_CHM, 1, 4, &tipo_int)) {
+                !ler_int(MSG_TIPO_CHM, 1, 4, &tipo)) {
                 return;
             }
 
-            Chamado *chm = abrir_chamado(central, raiz_instalacoes, uc, (TipoChamado) tipo_int, &erro);
+            Chamado *chm = abrir_chamado(central, raiz_instalacoes, uc, (TipoChamado) tipo, &erro);
             if (chm != NULL) {
                 printf("Chamado aberto com sucesso! [Urgencia %d - %s]\n",
                        chm->urgencia, nome_tipo_chamado(chm->tipo));
@@ -245,13 +278,16 @@ static void menu_abertura(CentralChamados *central, NoAVL *raiz_instalacoes, Ges
 
         } else if (opcao == 2) {
             int uc;
-            if (!ler_int("Digite a UC: ", 1, MAX_UC, &uc)) return;
+            if (!ler_int("Digite a UC: ", 1, MAX_UC, &uc)) {
+                return;
+            }
+
             if (existe_chamado_pendente(central, uc)) {
                 printf("A solicitacao da UC %d ja foi aberta e aguarda despacho na fila.\n", uc);
             } else {
-                Equipe *eqp = consultar_equipe_por_uc(gestao, uc);
-                if (eqp != NULL) {
-                    printf("O chamado da UC %d ja esta em atendimento pela equipe '%s'.\n", uc, eqp->nome);
+                Equipe *equipe = consultar_equipe_por_uc(gestao, uc);
+                if (equipe != NULL) {
+                    printf("O chamado da UC %d ja esta em atendimento pela equipe '%s'.\n", uc, equipe->nome);
                 } else {
                     printf("Nao ha chamado aberto ou em atendimento para a UC %d.\n", uc);
                 }
@@ -259,26 +295,29 @@ static void menu_abertura(CentralChamados *central, NoAVL *raiz_instalacoes, Ges
 
         } else if (opcao == 3) {
             int uc;
-            if (!ler_int("Digite a UC do chamado a cancelar: ", 1, MAX_UC, &uc)) return;
+            if (!ler_int("Digite a UC do chamado a cancelar: ", 1, MAX_UC, &uc)) {
+                return;
+            }
+
             Chamado *cancelado = cancelar_chamado(central, raiz_instalacoes, uc);
-            if (cancelado != NULL) {
-                if (!registrar_no_historico(historico, cancelado)) {
-                    printf("Aviso: Falha de memoria ao registrar no historico.\n");
-                    free(cancelado);
-                } else {
-                    printf("Chamado da UC %d cancelado e registrado no historico. Instalacao com energia novamente.\n", uc);
-                }
-            } else {
+            if (cancelado == NULL) {
                 printf("Nenhum chamado pendente encontrado para a UC %d.\n", uc);
+            } else if (!registrar_no_historico(historico, cancelado)) {
+                printf("Aviso: Falha de memoria ao registrar no historico.\n");
+                free(cancelado);
+            } else {
+                printf("Chamado da UC %d cancelado e registrado no historico. Instalacao com energia novamente.\n", uc);
             }
 
         } else if (opcao == 4) {
-            Chamado *prox = consultar_proximo_chamado(central);
-            if (prox != NULL) {
-                printf("Proximo chamado: [Urgencia %d] UC: %d | Problema: %s\n",
-                       prox->urgencia, prox->uc_instalacao, nome_tipo_chamado(prox->tipo));
-            } else {
+            Chamado *proximo = consultar_proximo_chamado(central);
+            if (proximo == NULL) {
                 printf("Nao ha chamados aguardando na fila.\n");
+            } else {
+                printf("Proximo chamado: [Urgencia %d] UC: %d | Problema: %s\n",
+                       proximo->urgencia,
+                       proximo->uc_instalacao,
+                       nome_tipo_chamado(proximo->tipo));
             }
 
         } else if (opcao == 5) {
@@ -289,7 +328,8 @@ static void menu_abertura(CentralChamados *central, NoAVL *raiz_instalacoes, Ges
 }
 
 static void menu_atendimento(CentralChamados *central, NoAVL *raiz_instalacoes, GestaoEquipes *gestao, HistoricoChamados *historico) {
-    int opcao = -1;
+    int opcao;
+
     do {
         printf("\n=== FASE DE ATENDIMENTO (Despacho de Equipes) ===\n");
         printf("1. Despachar equipe para o chamado mais urgente\n");
@@ -297,13 +337,15 @@ static void menu_atendimento(CentralChamados *central, NoAVL *raiz_instalacoes, 
         printf("3. Listar equipes disponiveis\n");
         printf("4. Encerrar atendimento de uma equipe\n");
         printf("0. Voltar ao menu principal\n");
-        if (!ler_int("Escolha uma opcao: ", 0, 4, &opcao)) return;
+        if (!ler_int("Escolha uma opcao: ", 0, 4, &opcao)) {
+            return;
+        }
 
         if (opcao == 1) {
-            int res = despachar_proximo_chamado(gestao, central);
-            if (res == 1) {
+            int resultado = despachar_proximo_chamado(gestao, central);
+            if (resultado == 1) {
                 printf("Equipe despachada com sucesso para o chamado mais urgente que possui equipe adequada!\n");
-            } else if (res == 0) {
+            } else if (resultado == 0) {
                 printf("Nao ha chamados pendentes para despachar.\n");
             } else {
                 printf("Aviso: Nenhuma equipe disponivel com a especialidade adequada. Os chamados seguem na fila.\n");
@@ -319,34 +361,36 @@ static void menu_atendimento(CentralChamados *central, NoAVL *raiz_instalacoes, 
 
         } else if (opcao == 4) {
             char nome_equipe[50];
-            if (!ler_texto("Nome da equipe que concluiu o servico: ", nome_equipe, sizeof(nome_equipe))) return;
+            if (!ler_texto("Nome da equipe que concluiu o servico: ", nome_equipe, sizeof(nome_equipe))) {
+                return;
+            }
 
             Chamado *concluido = finalizar_atendimento_equipe(gestao, raiz_instalacoes, nome_equipe);
-            if (concluido != NULL) {
-                int uc = concluido->uc_instalacao;
-                if (!registrar_no_historico(historico, concluido)) {
-                    printf("Aviso: Falha de memoria ao registrar no historico.\n");
-                    free(concluido);
-                } else {
-                    printf("Atendimento da UC %d encerrado e registrado no historico! Equipe '%s' disponivel.\n",
-                           uc, nome_equipe);
-                }
-            } else {
+            if (concluido == NULL) {
                 printf("Equipe '%s' nao encontrada ou nao esta em atendimento.\n", nome_equipe);
+            } else if (!registrar_no_historico(historico, concluido)) {
+                printf("Aviso: Falha de memoria ao registrar no historico.\n");
+                free(concluido);
+            } else {
+                printf("Atendimento da UC %d encerrado e registrado no historico! Equipe '%s' disponivel.\n",
+                       concluido->uc_instalacao, nome_equipe);
             }
         }
     } while (opcao != 0);
 }
 
 static void menu_cadastros_historico(NoAVL **arvore_instalacoes, GestaoEquipes *gestao, HistoricoChamados *historico) {
-    int opcao = -1;
+    int opcao;
+
     do {
         printf("\n=== GESTAO E HISTORICO ===\n");
         printf("1. Gerenciar Instalacoes (Modulo 1)\n");
         printf("2. Gerenciar Equipes (Modulo 3)\n");
         printf("3. Historico e Consultas Estrategicas (Modulo 4)\n");
         printf("0. Voltar ao menu principal\n");
-        if (!ler_int("Escolha uma opcao: ", 0, 3, &opcao)) return;
+        if (!ler_int("Escolha uma opcao: ", 0, 3, &opcao)) {
+            return;
+        }
 
         switch (opcao) {
             case 1:
@@ -365,11 +409,11 @@ static void menu_cadastros_historico(NoAVL **arvore_instalacoes, GestaoEquipes *
 }
 
 int main(void) {
-    int opcao = -1;
     NoAVL *arvore_instalacoes = NULL;
     CentralChamados central_chamados;
     GestaoEquipes gestao_equipes;
     HistoricoChamados historico;
+    int opcao;
 
     inicializar_central_chamados(&central_chamados);
     inicializar_gestao_equipes(&gestao_equipes);
@@ -384,7 +428,7 @@ int main(void) {
         printf("3. Gestao de Cadastros e Historico\n");
         printf("0. Encerrar Sistema\n");
         if (!ler_int("Escolha uma opcao: ", 0, 3, &opcao)) {
-            opcao = 0; // EOF encerra normalmente
+            opcao = 0;
         }
 
         switch (opcao) {

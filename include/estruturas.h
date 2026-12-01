@@ -1,6 +1,7 @@
 #ifndef ESTRUTURAS_H
 #define ESTRUTURAS_H
 
+// Tipos e entidades usadas pelos quatro modulos.
 
 typedef enum {
     INST_RESIDENCIAL = 1,
@@ -44,10 +45,8 @@ typedef enum {
     STATUS_CHM_CANCELADO
 } StatusChamado;
 
-// DECLARAÇÃO PRÉVIA (FORWARD DECLARATION)
+// Equipe aponta para um chamado, entao a struct precisa ser declarada antes.
 typedef struct chamado Chamado;
-
-// ESTRUTURAS DE DADOS (ENTIDADES)
 
 typedef struct {
     int uc;
@@ -60,15 +59,15 @@ typedef struct equipe {
     char nome[50];
     TipoEquipe tipo;
     StatusEquipe status;
-    Chamado *chamado_em_atendimento; 
+    Chamado *chamado_em_atendimento;
 } Equipe;
 
 struct chamado {
-    int uc_instalacao;           // Apenas o número da UC
+    int uc_instalacao;
     TipoChamado tipo;
     UrgenciaChamado urgencia;
-    char nome_equipe[50];        // Apenas o nome da equipe responsável
+    char nome_equipe[50];
     StatusChamado status;
 };
 
-#endif // ESTRUTURAS_H
+#endif

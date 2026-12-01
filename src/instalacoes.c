@@ -4,66 +4,73 @@
 #include "instalacoes.h"
 #include "nomes.h"
 
-static int max_int(int a, int b) {
+static int maior(int a, int b) {
     return (a > b) ? a : b;
 }
 
-static int altura_no(NoAVL *no) {
-    return (no == NULL) ? 0 : no->altura;
+static int altura(NoAVL *no) {
+    if (no == NULL) {
+        return 0;
+    }
+    return no->altura;
 }
 
 static int fator_balanceamento(NoAVL *no) {
-    return (no == NULL) ? 0 : altura_no(no->esq) - altura_no(no->dir);
+    if (no == NULL) {
+        return 0;
+    }
+    return altura(no->esq) - altura(no->dir);
 }
 
-static NoAVL* criar_no_avl(Instalacao *inst) {
+static NoAVL* criar_no(Instalacao *inst) {
     NoAVL *novo = (NoAVL*) malloc(sizeof(NoAVL));
-    if (novo != NULL) {
-        novo->dados = inst;
-        novo->esq = NULL;
-        novo->dir = NULL;
-        novo->altura = 1;
+    if (novo == NULL) {
+        return NULL;
     }
+    novo->dados = inst;
+    novo->esq = NULL;
+    novo->dir = NULL;
+    novo->altura = 1;
     return novo;
 }
 
 static NoAVL* rotacao_direita(NoAVL *y) {
     NoAVL *x = y->esq;
-    NoAVL *T2 = x->dir;
+    NoAVL *aux = x->dir;
 
     x->dir = y;
-    y->esq = T2;
+    y->esq = aux;
 
-    y->altura = max_int(altura_no(y->esq), altura_no(y->dir)) + 1;
-    x->altura = max_int(altura_no(x->esq), altura_no(x->dir)) + 1;
+    y->altura = 1 + maior(altura(y->esq), altura(y->dir));
+    x->altura = 1 + maior(altura(x->esq), altura(x->dir));
 
     return x;
 }
 
 static NoAVL* rotacao_esquerda(NoAVL *x) {
     NoAVL *y = x->dir;
-    NoAVL *T2 = y->esq;
+    NoAVL *aux = y->esq;
 
     y->esq = x;
-    x->dir = T2;
+    x->dir = aux;
 
-    x->altura = max_int(altura_no(x->esq), altura_no(x->dir)) + 1;
-    y->altura = max_int(altura_no(y->esq), altura_no(y->dir)) + 1;
+    x->altura = 1 + maior(altura(x->esq), altura(x->dir));
+    y->altura = 1 + maior(altura(y->esq), altura(y->dir));
 
     return y;
 }
 
-static NoAVL* menor_valor_no(NoAVL *no) {
-    NoAVL *atual = no;
-    while (atual->esq != NULL) {
-        atual = atual->esq;
+// Menor UC da subarvore (usada na remocao de no com dois filhos).
+static NoAVL* menor_no(NoAVL *no) {
+    while (no->esq != NULL) {
+        no = no->esq;
     }
-    return atual;
+    return no;
 }
 
 NoAVL* inserir_instalacao(NoAVL *raiz, Instalacao *nova_inst, int *sucesso) {
     if (raiz == NULL) {
-        NoAVL *novo = criar_no_avl(nova_inst);
+        NoAVL *novo = criar_no(nova_inst);
         *sucesso = (novo != NULL) ? 1 : -1;
         return novo;
     }
@@ -73,24 +80,23 @@ NoAVL* inserir_instalacao(NoAVL *raiz, Instalacao *nova_inst, int *sucesso) {
     } else if (nova_inst->uc > raiz->dados->uc) {
         raiz->dir = inserir_instalacao(raiz->dir, nova_inst, sucesso);
     } else {
-        *sucesso = 0; // Bloqueia UC duplicada
+        *sucesso = 0;
         return raiz;
     }
 
-    raiz->altura = 1 + max_int(altura_no(raiz->esq), altura_no(raiz->dir));
+    raiz->altura = 1 + maior(altura(raiz->esq), altura(raiz->dir));
     int fb = fator_balanceamento(raiz);
 
-    if (fb > 1 && nova_inst->uc < raiz->esq->dados->uc)
+    if (fb > 1 && nova_inst->uc < raiz->esq->dados->uc) {
         return rotacao_direita(raiz);
-
-    if (fb < -1 && nova_inst->uc > raiz->dir->dados->uc)
+    }
+    if (fb < -1 && nova_inst->uc > raiz->dir->dados->uc) {
         return rotacao_esquerda(raiz);
-
+    }
     if (fb > 1 && nova_inst->uc > raiz->esq->dados->uc) {
         raiz->esq = rotacao_esquerda(raiz->esq);
         return rotacao_direita(raiz);
     }
-
     if (fb < -1 && nova_inst->uc < raiz->dir->dados->uc) {
         raiz->dir = rotacao_direita(raiz->dir);
         return rotacao_esquerda(raiz);
@@ -100,21 +106,27 @@ NoAVL* inserir_instalacao(NoAVL *raiz, Instalacao *nova_inst, int *sucesso) {
 }
 
 Instalacao* buscar_instalacao(NoAVL *raiz, int uc) {
-    if (raiz == NULL) return NULL;
-
+    if (raiz == NULL) {
+        return NULL;
+    }
     if (uc == raiz->dados->uc) {
         return raiz->dados;
-    } else if (uc < raiz->dados->uc) {
-        return buscar_instalacao(raiz->esq, uc);
-    } else {
-        return buscar_instalacao(raiz->dir, uc);
     }
+    if (uc < raiz->dados->uc) {
+        return buscar_instalacao(raiz->esq, uc);
+    }
+    return buscar_instalacao(raiz->dir, uc);
 }
 
 int atualizar_instalacao(NoAVL *raiz, int uc, const char *novo_titular, TipoInstalacao novo_tipo) {
-    if (novo_titular == NULL) return 0;
+    if (novo_titular == NULL) {
+        return 0;
+    }
+
     Instalacao *inst = buscar_instalacao(raiz, uc);
-    if (inst == NULL) return 0;
+    if (inst == NULL) {
+        return 0;
+    }
 
     strncpy(inst->nome_titular, novo_titular, sizeof(inst->nome_titular) - 1);
     inst->nome_titular[sizeof(inst->nome_titular) - 1] = '\0';
@@ -125,7 +137,7 @@ int atualizar_instalacao(NoAVL *raiz, int uc, const char *novo_titular, TipoInst
 NoAVL* remover_instalacao(NoAVL *raiz, int uc, int *sucesso) {
     if (raiz == NULL) {
         *sucesso = 0;
-        return raiz;
+        return NULL;
     }
 
     if (uc < raiz->dados->uc) {
@@ -133,47 +145,44 @@ NoAVL* remover_instalacao(NoAVL *raiz, int uc, int *sucesso) {
     } else if (uc > raiz->dados->uc) {
         raiz->dir = remover_instalacao(raiz->dir, uc, sucesso);
     } else {
-        // Instalação sem energia tem chamado aberto ou em atendimento: não pode ser removida
+        // Nao deixa remover uma UC que ainda tem chamado aberto ou em atendimento.
         if (raiz->dados->status == INST_SEM_ENERGIA) {
             *sucesso = -1;
             return raiz;
         }
         *sucesso = 1;
 
-        if ((raiz->esq == NULL) || (raiz->dir == NULL)) {
-            NoAVL *temp = raiz->esq ? raiz->esq : raiz->dir;
+        if (raiz->esq == NULL || raiz->dir == NULL) {
+            NoAVL *filho = (raiz->esq != NULL) ? raiz->esq : raiz->dir;
             free(raiz->dados);
             free(raiz);
-            return temp;
-        } else {
-            NoAVL *temp = menor_valor_no(raiz->dir);
-
-            // Troca apenas os ponteiros (nunca copia a struct inteira)
-            Instalacao *aux = raiz->dados;
-            raiz->dados = temp->dados;
-            temp->dados = aux;
-
-            raiz->dir = remover_instalacao(raiz->dir, temp->dados->uc, sucesso);
+            return filho;
         }
+
+        // Com dois filhos, troca os ponteiros dos dados com o sucessor
+        // e remove o sucessor, sem copiar a struct Instalacao.
+        NoAVL *sucessor = menor_no(raiz->dir);
+        Instalacao *aux = raiz->dados;
+        raiz->dados = sucessor->dados;
+        sucessor->dados = aux;
+
+        raiz->dir = remover_instalacao(raiz->dir, sucessor->dados->uc, sucesso);
     }
 
-    if (raiz == NULL) return raiz;
-
-    raiz->altura = 1 + max_int(altura_no(raiz->esq), altura_no(raiz->dir));
+    raiz->altura = 1 + maior(altura(raiz->esq), altura(raiz->dir));
     int fb = fator_balanceamento(raiz);
 
-    if (fb > 1 && fator_balanceamento(raiz->esq) >= 0)
+    if (fb > 1 && fator_balanceamento(raiz->esq) >= 0) {
         return rotacao_direita(raiz);
-
-    if (fb > 1 && fator_balanceamento(raiz->esq) < 0) {
+    }
+    if (fb > 1) {
         raiz->esq = rotacao_esquerda(raiz->esq);
         return rotacao_direita(raiz);
     }
-
-    if (fb < -1 && fator_balanceamento(raiz->dir) <= 0)
+    if (fb < -1 && fator_balanceamento(raiz->dir) <= 0) {
         return rotacao_esquerda(raiz);
-
-    if (fb < -1 && fator_balanceamento(raiz->dir) > 0) {
+    }
+    if (fb < -1) {
         raiz->dir = rotacao_direita(raiz->dir);
         return rotacao_esquerda(raiz);
     }
@@ -182,13 +191,16 @@ NoAVL* remover_instalacao(NoAVL *raiz, int uc, int *sucesso) {
 }
 
 static void listar_sem_energia_rec(NoAVL *raiz, int *encontrados) {
-    if (raiz == NULL) return;
+    if (raiz == NULL) {
+        return;
+    }
 
     listar_sem_energia_rec(raiz->esq, encontrados);
     if (raiz->dados->status == INST_SEM_ENERGIA) {
         (*encontrados)++;
         printf("UC: %d | Titular: %s | Tipo: %s\n",
-               raiz->dados->uc, raiz->dados->nome_titular,
+               raiz->dados->uc,
+               raiz->dados->nome_titular,
                nome_tipo_instalacao(raiz->dados->tipo));
     }
     listar_sem_energia_rec(raiz->dir, encontrados);
@@ -203,14 +215,19 @@ void listar_instalacoes_sem_energia(NoAVL *raiz) {
 }
 
 int contar_instalacoes_sem_energia(NoAVL *raiz) {
-    if (raiz == NULL) return 0;
+    if (raiz == NULL) {
+        return 0;
+    }
 
-    int atual = (raiz->dados->status == INST_SEM_ENERGIA) ? 1 : 0;
-    return atual + contar_instalacoes_sem_energia(raiz->esq) + contar_instalacoes_sem_energia(raiz->dir);
+    int total = (raiz->dados->status == INST_SEM_ENERGIA) ? 1 : 0;
+    return total + contar_instalacoes_sem_energia(raiz->esq) +
+           contar_instalacoes_sem_energia(raiz->dir);
 }
 
 static void listar_por_tipo_rec(NoAVL *raiz, TipoInstalacao tipo, int *encontrados) {
-    if (raiz == NULL) return;
+    if (raiz == NULL) {
+        return;
+    }
 
     listar_por_tipo_rec(raiz->esq, tipo, encontrados);
     if (raiz->dados->tipo == tipo) {
@@ -232,11 +249,12 @@ void listar_instalacoes_por_tipo(NoAVL *raiz, TipoInstalacao tipo) {
 }
 
 void liberar_arvore_instalacoes(NoAVL *raiz) {
-    if (raiz == NULL) return;
+    if (raiz == NULL) {
+        return;
+    }
 
     liberar_arvore_instalacoes(raiz->esq);
     liberar_arvore_instalacoes(raiz->dir);
-
     free(raiz->dados);
     free(raiz);
 }
