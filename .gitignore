@@ -1,2 +1,7 @@
-*.exe  
-*.o 
+*.exe
+*.o
+*.d
+*.pdb
+central
+gerador
+entrada.txt

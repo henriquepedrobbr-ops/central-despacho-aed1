@@ -2,18 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "equipes.h"
-
-// Define qual especialidade de equipe atende cada tipo de chamado
-static TipoEquipe tipo_equipe_adequado(TipoChamado tipo_chm) {
-    if (tipo_chm == CHM_FIO_CAIDO) {
-        return EQP_LINHA_VIVA;
-    }
-    return EQP_REDE;
-}
-
-static const char* nome_tipo_equipe(TipoEquipe tipo) {
-    return (tipo == EQP_LINHA_VIVA) ? "Linha viva" : "Rede";
-}
+#include "nomes.h"
 
 static void inserir_fim_lista(NoEquipe **inicio, NoEquipe **fim, NoEquipe *no) {
     no->prox = NULL;
@@ -23,6 +12,17 @@ static void inserir_fim_lista(NoEquipe **inicio, NoEquipe **fim, NoEquipe *no) {
     } else {
         (*fim)->prox = no;
         *fim = no;
+    }
+}
+
+static void desligar_no_equipe(NoEquipe **inicio, NoEquipe **fim, NoEquipe *anterior, NoEquipe *atual) {
+    if (anterior == NULL) {
+        *inicio = atual->prox;
+    } else {
+        anterior->prox = atual->prox;
+    }
+    if (atual == *fim) {
+        *fim = anterior;
     }
 }
 
@@ -65,8 +65,11 @@ Equipe* consultar_equipe_por_uc(GestaoEquipes *gestao, int uc) {
     return NULL;
 }
 
-// Retorna: 1 = sucesso, 0 = nome duplicado, -1 = erro de memória
+// Retorna: 1 = sucesso, 0 = nome duplicado, -1 = erro de memória ou ponteiro inválido
 int cadastrar_equipe(GestaoEquipes *gestao, Equipe *nova_equipe) {
+    if (gestao == NULL || nova_equipe == NULL) {
+        return -1;
+    }
     if (consultar_equipe_por_nome(gestao, nova_equipe->nome) != NULL) {
         return 0;
     }
@@ -87,42 +90,40 @@ int cadastrar_equipe(GestaoEquipes *gestao, Equipe *nova_equipe) {
 // Retornos:
 //  1 = chamado despachado com sucesso
 //  0 = nenhum chamado pendente na fila
-// -1 = nenhuma equipe disponivel com a especialidade adequada
+// -1 = há chamados, mas nenhuma equipe disponível com a especialidade adequada para eles
+// Regra: despacha o chamado mais prioritário PARA O QUAL existe equipe disponível.
+// Se o mais urgente não tem equipe adequada, ele continua na fila (mantendo seu lugar)
+// e o sistema segue atendendo os demais, sem travar.
 int despachar_proximo_chamado(GestaoEquipes *gestao, CentralChamados *central) {
-    Chamado *prox_chm = consultar_proximo_chamado(central);
-    if (prox_chm == NULL) {
+    if (consultar_proximo_chamado(central) == NULL) {
         return 0;
     }
 
-    TipoEquipe tipo_necessario = tipo_equipe_adequado(prox_chm->tipo);
+    int tem_linha_viva = 0, tem_rede = 0;
+    for (NoEquipe *n = gestao->disp_inicio; n != NULL; n = n->prox) {
+        if (n->dados->tipo == EQP_LINHA_VIVA) tem_linha_viva = 1;
+        else if (n->dados->tipo == EQP_REDE) tem_rede = 1;
+    }
 
-    // Procura a primeira equipe compatível (mais tempo disponível tem preferência)
+    Chamado *chm_despachado = remover_proximo_para_tipos(central, tem_linha_viva, tem_rede);
+    if (chm_despachado == NULL) {
+        return -1;
+    }
+
+    // Procura a primeira equipe compatível (a que está disponível há mais tempo).
+    // Existe, por construção: o chamado só foi removido porque há equipe desse tipo.
+    TipoEquipe tipo_necessario = tipo_equipe_necessario(chm_despachado->tipo);
     NoEquipe *atual = gestao->disp_inicio;
     NoEquipe *anterior = NULL;
-
-    while (atual != NULL && atual->dados->tipo != tipo_necessario) {
+    while (atual->dados->tipo != tipo_necessario) {
         anterior = atual;
         atual = atual->prox;
     }
 
-    if (atual == NULL) {
-        return -1; // Falta equipe adequada; o chamado permanece na fila sem travar o sistema
-    }
-
     // Remove o nó da lista de disponíveis sem desalocá-lo
-    if (anterior == NULL) {
-        gestao->disp_inicio = atual->prox;
-    } else {
-        anterior->prox = atual->prox;
-    }
-    if (atual == gestao->disp_fim) {
-        gestao->disp_fim = anterior;
-    }
+    desligar_no_equipe(&gestao->disp_inicio, &gestao->disp_fim, anterior, atual);
 
-    // Retira o chamado da Central de Chamados e vincula à equipe
-    Chamado *chm_despachado = remover_proximo_chamado(central);
     Equipe *eqp = atual->dados;
-
     eqp->status = EQP_EM_ATENDIMENTO;
     eqp->chamado_em_atendimento = chm_despachado;
 
@@ -150,14 +151,7 @@ Chamado* finalizar_atendimento_equipe(GestaoEquipes *gestao, NoAVL *raiz_instala
     }
 
     // Desvincula o nó da lista de atendimento sem desalocá-lo
-    if (anterior == NULL) {
-        gestao->atend_inicio = atual->prox;
-    } else {
-        anterior->prox = atual->prox;
-    }
-    if (atual == gestao->atend_fim) {
-        gestao->atend_fim = anterior;
-    }
+    desligar_no_equipe(&gestao->atend_inicio, &gestao->atend_fim, anterior, atual);
 
     Equipe *eqp = atual->dados;
     Chamado *chm_concluido = eqp->chamado_em_atendimento;

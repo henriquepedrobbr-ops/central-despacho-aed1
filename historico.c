@@ -2,32 +2,16 @@
 #include <stdlib.h>
 #include <string.h>
 #include "historico.h"
-
-static const char* nome_tipo_chamado_hist(TipoChamado tipo) {
-    switch (tipo) {
-        case CHM_FIO_CAIDO: return "Fio caido";
-        case CHM_POSTE_DANIFICADO: return "Poste danificado";
-        case CHM_TRANSFORMADOR_DEFEITO: return "Transformador com defeito";
-        case CHM_FALTA_ENERGIA: return "Falta de energia";
-        default: return "Desconhecido";
-    }
-}
-
-static const char* nome_status_chamado_hist(StatusChamado status) {
-    switch (status) {
-        case STATUS_CHM_CONCLUIDO: return "Concluido";
-        case STATUS_CHM_CANCELADO: return "Cancelado";
-        default: return "Outro";
-    }
-}
+#include "entrada.h"
+#include "nomes.h"
 
 static void imprimir_chamado_historico(const Chamado *chm) {
     const char *equipe = (chm->nome_equipe[0] != '\0') ? chm->nome_equipe : "Nenhuma (Cancelado antes do despacho)";
     printf("UC: %d | Problema: %s | Urgencia: %d | Status: %s | Equipe: %s\n",
            chm->uc_instalacao,
-           nome_tipo_chamado_hist(chm->tipo),
+           nome_tipo_chamado(chm->tipo),
            chm->urgencia,
-           nome_status_chamado_hist(chm->status),
+           nome_status_chamado(chm->status),
            equipe);
 }
 
@@ -84,11 +68,8 @@ void navegar_historico(HistoricoChamados *hist) {
         }
 
         printf("\nNavegacao: [1] Pagina Anterior | [2] Proxima Pagina | [0] Sair\n");
-        printf("Escolha: ");
-        if (scanf("%d", &opcao) != 1) {
-            while (getchar() != '\n');
-            opcao = -1;
-            continue;
+        if (!ler_int("Escolha: ", 0, 2, &opcao)) {
+            opcao = 0; // EOF: sai da navegacao
         }
 
         if (opcao == 1) {
@@ -109,8 +90,6 @@ void navegar_historico(HistoricoChamados *hist) {
             } else {
                 printf("Voce ja esta na ultima pagina.\n");
             }
-        } else if (opcao != 0) {
-            printf("Opcao invalida!\n");
         }
     } while (opcao != 0);
 }
@@ -177,7 +156,7 @@ void consultar_historico_por_tipo(HistoricoChamados *hist, TipoChamado tipo) {
     NoHistorico *atual = hist->inicio;
     int encontrados = 0;
 
-    printf("\n--- Historico por Tipo (%s) ---\n", nome_tipo_chamado_hist(tipo));
+    printf("\n--- Historico por Tipo (%s) ---\n", nome_tipo_chamado(tipo));
     while (atual != NULL) {
         if (atual->dados->tipo == tipo) {
             imprimir_chamado_historico(atual->dados);

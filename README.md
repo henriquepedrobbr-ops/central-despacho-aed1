@@ -2,14 +2,153 @@
 
 Trabalho Final da disciplina de **Algoritmos e Estruturas de Dados I (AED I)** — Universidade Federal de Pelotas (UFPel).
 
-Sistema desenvolvido em linguagem C para gerenciar o cadastro de unidades consumidoras, abertura e priorização de chamados de emergência, despacho de equipes de campo e histórico de atendimentos.
+Sistema em linguagem C para gerenciar o cadastro de unidades consumidoras (UCs), abertura e priorização de chamados de emergência, despacho de equipes de campo e histórico de atendimentos. Todas as estruturas de dados foram implementadas manualmente do zero (sem bibliotecas prontas), e todos os dados utilizados nos testes são fictícios.
+
+---
+
+## Sumário
+
+- [Compilação e Execução](#compilação-e-execução)
+- [Organização dos Arquivos](#organização-dos-arquivos)
+- [Estruturas de Dados Escolhidas e Justificativas](#estruturas-de-dados-escolhidas-e-justificativas)
+- [Regras Técnicas Atendidas](#regras-técnicas-atendidas)
+- [Decisões de Projeto](#decisões-de-projeto)
+- [Dúvidas Levadas ao Professor](#dúvidas-levadas-ao-professor)
 
 ---
 
 ## Compilação e Execução
 
-O projeto utiliza `Makefile` e segue as flags de compilação exigidas (`-Wall -Wextra`).
+Requer `gcc` e `make`. Compila com `-Wall -Wextra` sem erros nem avisos.
 
-### Compilar o projeto
 ```bash
-make
+make            # compila os binários 'central' e 'gerador'
+./central       # execução interativa via menus
+make clean      # remove objetos (.o), dependências (.d) e binários gerados
+```
+
+### Gerador de dados fictícios e testes automatizados
+
+```bash
+./gerador [instalacoes] [equipes] [chamados] [semente] > entrada.txt
+./central < entrada.txt
+```
+
+O `gerador` escreve na saída padrão uma sequência completa de entradas simulando um operador (cadastros, buscas, atualização, remoção válida e bloqueada, duplicidades propositais, cancelamento, despachos com e sem equipe compatível, encerramentos, navegação paginada e consultas estratégicas ao histórico). Valores padrão: `30 4 20 1`.
+
+Atalhos disponíveis no [Makefile](Makefile):
+
+```bash
+make teste      # gera entrada.txt e executa a central com o fluxo simulado
+make valgrind   # executa o mesmo cenário sob valgrind --leak-check=full (Linux)
+```
+
+No Windows, também foi validado com **Dr. Memory** (`0` vazamentos e `0` erros):
+
+```powershell
+drmemory -batch -- central.exe < entrada.txt
+```
+
+Se a entrada padrão atingir `EOF` em qualquer menu ou leitura, o programa encerra em cascata e libera toda a memória alocada.
+
+---
+
+## Organização dos Arquivos
+
+| Arquivo | Responsabilidade |
+|---|---|
+| `estruturas.h` | Enums (`TipoInstalacao`, `StatusInstalacao`, `TipoEquipe`, `StatusEquipe`, `TipoChamado`, `UrgenciaChamado`, `StatusChamado`) e structs `Instalacao`, `Equipe`, `Chamado` |
+| `instalacoes.c` / `instalacoes.h` | **Módulo 1** — Árvore AVL indexada pelo número da UC |
+| `chamados.c` / `chamados.h` | **Módulo 2** — Vetor de 3 filas encadeadas FIFO (uma por faixa de urgência) |
+| `equipes.c` / `equipes.h` | **Módulo 3** — Duas listas simplesmente encadeadas (`disponiveis` e `em atendimento`) |
+| `historico.c` / `historico.h` | **Módulo 4** — Lista duplamente encadeada com paginação de 5 itens e consultas estratégicas |
+| `entrada.c` / `entrada.h` | Leitura segura com `fgets` + `strtol` (validação de faixa, tratamento de `\r\n` e saída limpa em `EOF`) |
+| `nomes.c` / `nomes.h` | Conversão dos enums de tipos e status para texto legível |
+| `main.c` | Menus das fases de Abertura, Atendimento e Gestão/Histórico integrando os módulos |
+| `gerador.c` | Gerador de dados fictícios para testes funcionais, de carga e de memória |
+| `Makefile` | Automação de compilação (`-Wall -Wextra`), execução de teste e verificação com Valgrind |
+
+---
+
+## Estruturas de Dados Escolhidas e Justificativas
+
+O sistema utiliza **quatro estruturas de dados distintas**, cada uma escolhida de acordo com o volume de dados, os padrões de acesso e as restrições operacionais de seu módulo:
+
+### Visão Comparativa
+
+| Módulo | Estrutura Escolhida | Complexidade Principal | Alternativa Descartada e Motivo |
+|---|---|---|---|
+| **1. Instalações** | **Árvore AVL** (chave: `uc`) | Busca, inserção e remoção em $O(\log n)$ garantido | **ABB simples:** degenera para $O(n)$ com UCs em ordem. **Vetor/Lista:** busca ou inserção em $O(n)$, inviável para milhões de UCs. |
+| **2. Chamados** | **Vetor de 3 Filas FIFO** | Abertura $O(1)$ na fila; despacho $O(1)$; cancelamento $O(n)$ | **Heap binária:** exige $O(\log n)$ por inserção/remoção, critério extra de desempate FIFO e não permite pular prioridade bloqueada em $O(1)$. |
+| **3. Equipes** | **Duas Listas Simplesmente Encadeadas** | Cadastro, despacho e encerramento em $O(e)$ (com $e$ pequeno) | **Vetor estático:** limita quantidade de equipes ou exige deslocamentos; dificulta reaproveitar o mesmo nó entre estados. |
+| **4. Histórico** | **Lista Duplamente Encadeada** | Registro no fim $O(1)$; avançar/voltar página $O(1)$; consultas $O(h)$ | **Lista simplesmente encadeada:** voltar uma página exigiria percorrer desde o início ($O(h)$ por clique em vez de $O(1)$). |
+
+---
+
+### Por que cada estrutura foi escolhida
+
+#### Módulo 1 — Registro de Instalações: Árvore AVL (`instalacoes.c`)
+- **Problema:** a distribuidora mantém **milhões de unidades consumidoras** e o sistema precisa localizar uma UC instantaneamente no recebimento de chamados, impedir UCs duplicadas, permitir atualizações/remoções e listar instalações ordenadas pela UC (sem energia ou por tipo), rodando em computador antigo com poucos recursos.
+- **Por que Árvore AVL:**
+  - Garante altura estritamente balanceada ($|h_{\text{esq}} - h_{\text{dir}}| \le 1$), mantendo **busca, inserção e remoção em $O(\log n)$ no pior caso**, mesmo para milhões de registros.
+  - Evita a degeneração para $O(n)$ que ocorreria em uma Árvore Binária de Busca (ABB) comum caso as UCs fossem cadastradas em sequência crescente ou decrescente.
+  - O percurso **em-ordem** entrega naturalmente as listagens ordenadas pelo número da UC, algo que uma tabela hash não fornece sem ordenação adicional.
+  - Na remoção de nó com dois filhos, apenas os ponteiros `dados` são trocados com o sucessor em-ordem, evitando cópia da struct `Instalacao`.
+
+#### Módulo 2 — Central de Chamados: Vetor de 3 Filas Encadeadas FIFO (`chamados.c`)
+- **Problema:** em temporais chegam milhares de chamados simultâneos, classificados em exatamente **3 faixas fixas de urgência** (`1 - Risco à vida`, `2 - Serviço essencial`, `3 - Demais casos`), com desempate estrito por ordem de chegada (FIFO) e sem travar caso falte equipe especializada para o chamado de maior urgência.
+- **Por que Vetor de 3 Filas FIFO:**
+  - Como existem apenas 3 prioridades discretas (`NUM_NIVEIS_URGENCIA = 3`), não há necessidade de uma *heap* (fila de prioridades genérica com custo $O(\log n)$). Cada faixa tem sua própria fila encadeada com ponteiros `inicio` e `fim`.
+  - **Enfileirar (abrir chamado)** na fila correta e **desenfileirar (despachar)** da primeira fila não vazia compatível são operações **$O(1)$**.
+  - A ordem de chegada dentro de cada faixa (regra de empate) é preservada automaticamente pela política FIFO da fila, sem necessidade de campos extras de *timestamp* ou contador sequencial.
+  - **Despacho sem bloqueio em $O(1)$:** como chamados `Fio caido` (exigem `Linha viva`) ficam exclusivamente na fila `0` (urgência 1) e os demais tipos (exigem `Rede`) ficam nas filas `1` e `2`, basta inspecionar o início de cada fila para despachar o mais urgente que possua equipe disponível, mantendo o chamado sem equipe no início de sua fila sem perder a prioridade.
+  - O cancelamento no meio da fila é $O(n)$ (decisão consciente, pois cancelamentos são raros comparados à abertura e ao despacho em massa), enquanto a verificação de chamado duplicado é **$O(\log n)$** ao consultar diretamente o `status` (`INST_SEM_ENERGIA`) na AVL.
+
+#### Módulo 3 — Equipes e Despacho: Duas Listas Simplesmente Encadeadas (`equipes.c`)
+- **Problema:** o número de equipes em campo é reduzido, cada equipe atende apenas um chamado por vez, e o despacho deve ser **justo** (a equipe disponível há mais tempo tem preferência), escolhendo a primeira equipe livre com a especialidade exigida pelo chamado.
+- **Por que Duas Listas Simplesmente Encadeadas (`disp` e `atend`):**
+  - **Justiça por construção:** ao cadastrar uma equipe ou encerrar seu atendimento, o nó é inserido no **fim** da lista de disponíveis (`disp_fim`). Assim, quem está ocioso há mais tempo fica naturalmente mais próximo de `disp_inicio`.
+  - **Seleção no meio da lista:** se a primeira equipe disponível não tiver a especialidade adequada (`Linha viva` vs `Rede`), percorremos a lista até a primeira compatível e a removemos do meio mantendo o ponteiro `anterior`.
+  - **Reaproveitamento de nó:** como o número de equipes é pequeno e a movimentação ocorre sempre entre "disponíveis" e "em atendimento", o mesmo `NoEquipe` é desligado de uma lista e religado na outra alterando apenas ponteiros (`prox`, `inicio`, `fim`), sem `free`/`malloc` nem cópia da struct `Equipe`.
+
+#### Módulo 4 — Encerramento e Histórico: Lista Duplamente Encadeada (`historico.c`)
+- **Problema:** todo chamado concluído ou cancelado deve ser arquivado em ordem cronológica de encerramento, permitindo **navegação paginada de 5 em 5 itens para frente e para trás**, além de consultas estratégicas (por equipe, por UC, cancelados e por tipo).
+- **Por que Lista Duplamente Encadeada:**
+  - **Inserção no fim em $O(1)$** via ponteiro `fim`, preservando a ordem em que os chamados foram encerrados.
+  - **Paginação bidirecional eficiente:** com os ponteiros `prox` e `ant`, avançar ou voltar uma página move o cursor exatamente `ITENS_POR_PAGINA` (`5`) nós em tempo constante $O(1)$, sem precisar reiniciar do começo da lista a cada retorno de página (como ocorreria em uma lista simplesmente encadeada).
+  - Suporta diretamente todas as quatro consultas estratégicas solicitadas sobre os chamados armazenados.
+
+---
+
+## Regras Técnicas Atendidas
+
+- **Compilação limpa:** compila com `gcc -Wall -Wextra` sem erros nem avisos.
+- **Alocação única:** cada `Instalacao`, `Chamado` e `Equipe` é alocada uma única vez na heap; as estruturas guardam apenas ponteiros para essas entidades.
+- **Reaproveitamento de nós e zero cópias de entidades:**
+  - `NoEquipe` é reaproveitado diretamente entre as listas de disponíveis e em atendimento.
+  - O ponteiro `Chamado*` criado na abertura percorre a fila de chamados, a equipe em atendimento e o histórico sem nunca ser copiado ou realocado.
+  - Na AVL, remoções com dois filhos trocam apenas os ponteiros `dados`.
+- **Zero vazamentos de memória:** todas as quatro estruturas são integralmente liberadas no encerramento normal ou por `EOF` (inclusive chamados ainda pendentes na fila ou em atendimento ativo). Validado com **Dr. Memory 2.6.20434** (`0` erros, `0` bytes vazados em cenários normais, borda, `EOF` e carga).
+
+---
+
+## Decisões de Projeto
+
+1. **Chamado duplicado:** verificado em $O(\log n)$ pelo status da instalação (`INST_SEM_ENERGIA`) na AVL. Se já existir solicitação aberta ou em atendimento para a UC, o novo chamado é recusado e o operador é informado.
+2. **Especialidade da equipe:** `Fio caido` exige equipe `Linha viva`; os demais tipos (`Poste danificado`, `Transformador com defeito`, `Falta de energia`) exigem equipe `Rede`.
+3. **Falta de equipe adequada:** o despacho escolhe o chamado mais prioritário **para o qual haja equipe disponível compatível**, mantendo o chamado sem equipe no início de sua fila para não paralisar a operação.
+4. **Cancelamento:** permitido apenas enquanto o chamado estiver pendente na fila (antes do despacho). A instalação volta para `INST_COM_ENERGIA` e o chamado vai para o histórico como `Cancelado` com equipe vazia.
+5. **Remoção de instalação:** bloqueada enquanto a instalação estiver `INST_SEM_ENERGIA`, evitando deixar chamados órfãos.
+6. **Urgência fixa na abertura:** atualizar o tipo da instalação posteriormente não recalcula a urgência de um chamado já aberto.
+7. **Consulta ao próximo chamado:** mostra o chamado mais urgente no topo absoluto da fila de prioridades.
+8. **Validação de entrada:** toda leitura usa `entrada.c` (`fgets` + `strtol`), rejeitando números fora da faixa, entradas vazias/só espaços e tratando quebras `\r\n` e `EOF`.
+
+---
+
+## Dúvidas Levadas ao Professor
+
+> Pontos discutidos para alinhamento de comportamento onde o enunciado deixa em aberto (revisar antes da entrega conforme o combinado em aula):
+
+- **Falta de equipe especializada:** quando o chamado mais urgente (`Fio caido`) não possui equipe `Linha viva` livre, o sistema deve travar o despacho ou atender os próximos chamados compatíveis com equipes de `Rede`? *(Adotado: despachar o próximo compatível mantendo o urgente na frente da fila.)*
+- **Cancelamento após despacho:** é permitido cancelar um chamado já em atendimento por uma equipe em campo? *(Adotado: cancelamento permitido apenas para chamados pendentes antes do despacho.)*
+- **Atendimento de `Fio caido` por equipe `Rede`:** equipes de `Rede` podem atender `Fio caido` na ausência de `Linha viva`? *(Adotado: não, por envolver rede energizada e risco à vida.)*
