@@ -55,18 +55,43 @@ Se a entrada padrão atingir `EOF` em qualquer menu ou leitura, o programa encer
 
 ## Organização dos Arquivos
 
-| Arquivo | Responsabilidade |
+```text
+central-despacho-aed1/
+├── Makefile            # Automação de compilação (-Wall -Wextra -Iinclude), testes e Valgrind
+├── README.md           # Documentação, justificativas das estruturas e decisões de projeto
+├── .gitignore          # Ignora binários, objetos (build/) e arquivos temporários
+├── include/            # Cabeçalhos (.h) com interfaces e entidades
+│   ├── estruturas.h    # Enums e structs Instalacao, Equipe, Chamado
+│   ├── instalacoes.h   # Módulo 1 — Árvore AVL
+│   ├── chamados.h      # Módulo 2 — Vetor de 3 filas FIFO
+│   ├── equipes.h       # Módulo 3 — Listas encadeadas simples de equipes
+│   ├── historico.h     # Módulo 4 — Lista duplamente encadeada
+│   ├── entrada.h       # Leitura segura via fgets + strtol
+│   └── nomes.h         # Conversão de enums para texto
+├── src/                # Implementações (.c)
+│   ├── main.c          # Menus e integração dos quatro módulos
+│   ├── instalacoes.c   # Implementação da Árvore AVL
+│   ├── chamados.c      # Implementação das filas de urgência
+│   ├── equipes.c       # Implementação das listas e despacho de equipes
+│   ├── historico.c     # Implementação do histórico paginado e consultas
+│   ├── entrada.c       # Validação de inteiros, textos, \r\n e EOF
+│   └── nomes.c         # Nomes legíveis para tipos e status
+└── tests/              # Ferramentas de teste e simulação
+    └── gerador.c       # Gerador de dados fictícios para testes e análise de memória
+```
+
+| Diretório / Arquivo | Responsabilidade |
 |---|---|
-| `estruturas.h` | Enums (`TipoInstalacao`, `StatusInstalacao`, `TipoEquipe`, `StatusEquipe`, `TipoChamado`, `UrgenciaChamado`, `StatusChamado`) e structs `Instalacao`, `Equipe`, `Chamado` |
-| `instalacoes.c` / `instalacoes.h` | **Módulo 1** — Árvore AVL indexada pelo número da UC |
-| `chamados.c` / `chamados.h` | **Módulo 2** — Vetor de 3 filas encadeadas FIFO (uma por faixa de urgência) |
-| `equipes.c` / `equipes.h` | **Módulo 3** — Duas listas simplesmente encadeadas (`disponiveis` e `em atendimento`) |
-| `historico.c` / `historico.h` | **Módulo 4** — Lista duplamente encadeada com paginação de 5 itens e consultas estratégicas |
-| `entrada.c` / `entrada.h` | Leitura segura com `fgets` + `strtol` (validação de faixa, tratamento de `\r\n` e saída limpa em `EOF`) |
-| `nomes.c` / `nomes.h` | Conversão dos enums de tipos e status para texto legível |
-| `main.c` | Menus das fases de Abertura, Atendimento e Gestão/Histórico integrando os módulos |
-| `gerador.c` | Gerador de dados fictícios para testes funcionais, de carga e de memória |
-| `Makefile` | Automação de compilação (`-Wall -Wextra`), execução de teste e verificação com Valgrind |
+| `include/estruturas.h` | Enums (`TipoInstalacao`, `StatusInstalacao`, `TipoEquipe`, `StatusEquipe`, `TipoChamado`, `UrgenciaChamado`, `StatusChamado`) e structs `Instalacao`, `Equipe`, `Chamado` |
+| `src/instalacoes.c` + `include/instalacoes.h` | **Módulo 1** — Árvore AVL indexada pelo número da UC |
+| `src/chamados.c` + `include/chamados.h` | **Módulo 2** — Vetor de 3 filas encadeadas FIFO (uma por faixa de urgência) |
+| `src/equipes.c` + `include/equipes.h` | **Módulo 3** — Duas listas simplesmente encadeadas (`disponiveis` e `em atendimento`) |
+| `src/historico.c` + `include/historico.h` | **Módulo 4** — Lista duplamente encadeada com paginação de 5 itens e consultas estratégicas |
+| `src/entrada.c` + `include/entrada.h` | Leitura segura com `fgets` + `strtol` (validação de faixa, tratamento de `\r\n` e saída limpa em `EOF`) |
+| `src/nomes.c` + `include/nomes.h` | Conversão dos enums de tipos e status para texto legível |
+| `src/main.c` | Menus das fases de Abertura, Atendimento e Gestão/Histórico integrando os módulos |
+| `tests/gerador.c` | Gerador de dados fictícios para testes funcionais, de carga e de memória |
+| `Makefile` | Automação de compilação (`-Wall -Wextra -Iinclude`), geração de objetos em `build/`, teste e Valgrind |
 
 ---
 
