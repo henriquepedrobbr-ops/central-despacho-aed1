@@ -10,11 +10,18 @@ SRCS    = $(SRC_DIR)/main.c $(SRC_DIR)/instalacoes.c $(SRC_DIR)/chamados.c \
           $(SRC_DIR)/nomes.c $(SRC_DIR)/terminal.c
 OBJS    = $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(SRCS))
 GEN_OBJ = $(OBJ_DIR)/gerador.o
+WINDRES ?= windres
+ICON_RC  = icon.rc
+ICON_OBJ =
+
+ifeq ($(OS),Windows_NT)
+ICON_OBJ = $(OBJ_DIR)/icon_res.o
+endif
 
 all: central gerador
 
-central: $(OBJS)
-	$(CC) $(CFLAGS) -o $@ $(OBJS)
+central: $(OBJS) $(ICON_OBJ)
+	$(CC) $(CFLAGS) -o $@ $(OBJS) $(ICON_OBJ)
 
 gerador: $(GEN_OBJ)
 	$(CC) $(CFLAGS) -o $@ $(GEN_OBJ)
@@ -24,6 +31,9 @@ $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c | $(OBJ_DIR)
 
 $(OBJ_DIR)/gerador.o: $(TEST_DIR)/gerador.c | $(OBJ_DIR)
 	$(CC) $(CFLAGS) -c $< -o $@
+
+$(ICON_OBJ): $(ICON_RC) icon.ico | $(OBJ_DIR)
+	$(WINDRES) $(ICON_RC) -O coff -o $@
 
 $(OBJ_DIR):
 	mkdir -p $(OBJ_DIR)
