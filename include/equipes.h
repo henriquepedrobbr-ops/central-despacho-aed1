@@ -24,10 +24,14 @@ int cadastrar_equipe(GestaoEquipes *gestao, Equipe *nova_equipe);
 Equipe* consultar_equipe_por_nome(GestaoEquipes *gestao, const char *nome);
 Equipe* consultar_equipe_por_uc(GestaoEquipes *gestao, int uc);
 
+// Retorna o chamado mais urgente que possui equipe compativel disponivel.
+// Pode ser diferente do topo absoluto da fila quando o topo esta bloqueado.
+Chamado* consultar_proximo_despachavel(CentralChamados *central, GestaoEquipes *gestao);
+
 // Retorno: 1 = despachou, 0 = fila vazia, -1 = nenhuma equipe compativel
 int despachar_proximo_chamado(GestaoEquipes *gestao, CentralChamados *central);
 
-Chamado* finalizar_atendimento_equipe(GestaoEquipes *gestao, NoAVL *raiz_instalacoes, const char *nome_equipe);
+Chamado* finalizar_atendimento_equipe(GestaoEquipes *gestao, ArvoreInstalacoes *arvore_instalacoes, const char *nome_equipe);
 
 void listar_todas_equipes(GestaoEquipes *gestao);
 void listar_equipes_disponiveis(GestaoEquipes *gestao);

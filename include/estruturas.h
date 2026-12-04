@@ -48,9 +48,13 @@ typedef enum {
 // Equipe aponta para um chamado, entao a struct precisa ser declarada antes.
 typedef struct chamado Chamado;
 
+// Nome do titular limitado a 63 caracteres + terminador.
+// Reduz o tamanho de cada Instalacao na AVL; ver justificativa no README.
+#define TAM_NOME_TITULAR 64
+
 typedef struct {
     int uc;
-    char nome_titular[100];
+    char nome_titular[TAM_NOME_TITULAR];
     TipoInstalacao tipo;
     StatusInstalacao status;
 } Instalacao;
@@ -68,6 +72,11 @@ struct chamado {
     UrgenciaChamado urgencia;
     char nome_equipe[50];
     StatusChamado status;
+
+    // Encadeamento reaproveitado: primeiro na fila de urgencia e,
+    // depois, na lista duplamente encadeada do historico.
+    struct chamado *prox;
+    struct chamado *ant;
 };
 
 #endif

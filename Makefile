@@ -7,7 +7,7 @@ OBJ_DIR  = build
 
 SRCS    = $(SRC_DIR)/main.c $(SRC_DIR)/instalacoes.c $(SRC_DIR)/chamados.c \
           $(SRC_DIR)/equipes.c $(SRC_DIR)/historico.c $(SRC_DIR)/entrada.c \
-          $(SRC_DIR)/nomes.c $(SRC_DIR)/terminal.c
+          $(SRC_DIR)/nomes.c $(SRC_DIR)/terminal.c $(SRC_DIR)/menus.c
 OBJS    = $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(SRCS))
 GEN_OBJ = $(OBJ_DIR)/gerador.o
 WINDRES ?= windres
@@ -42,13 +42,20 @@ teste: all
 	./gerador 30 4 20 1 > entrada.txt
 	./central < entrada.txt
 
+# Carga: 100000 instalacoes, 8 equipes e 5000 chamados.
+# O gerador grava entrada_carga.txt e os arquivos de dados ficticios.
+carga: all
+	./gerador --dados 100000 8 5000 7
+	./central < entrada_carga.txt > /dev/null
+
 valgrind: all
-	./gerador 30 4 20 1 > entrada.txt
-	valgrind --leak-check=full --show-leak-kinds=all --error-exitcode=1 ./central < entrada.txt > /dev/null
+	./gerador 2000 6 1500 7 > e.txt
+	valgrind --leak-check=full --show-leak-kinds=all --errors-for-leak-kinds=all --error-exitcode=1 ./central < e.txt > /dev/null
 
 clean:
-	rm -rf $(OBJ_DIR) central central.exe gerador gerador.exe entrada.txt
+	rm -rf $(OBJ_DIR) central central.exe gerador gerador.exe entrada.txt \
+	       entrada_carga.txt e.txt instalacoes.txt equipes.txt chamados.txt
 
 -include $(OBJS:.o=.d) $(GEN_OBJ:.o=.d)
 
-.PHONY: all teste valgrind clean
+.PHONY: all teste carga valgrind clean

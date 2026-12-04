@@ -20,18 +20,20 @@ TipoEquipe tipo_equipe_necessario(TipoChamado tipo) {
     return EQP_REDE;
 }
 
-static void enfileirar(FilaChamados *fila, NoFila *novo) {
-    novo->prox = NULL;
+// O proprio Chamado serve de no da fila: so os ponteiros mudam.
+static void enfileirar(FilaChamados *fila, Chamado *chm) {
+    chm->prox = NULL;
+    chm->ant = NULL;
     if (fila->fim == NULL) {
-        fila->inicio = novo;
+        fila->inicio = chm;
     } else {
-        fila->fim->prox = novo;
+        fila->fim->prox = chm;
     }
-    fila->fim = novo;
+    fila->fim = chm;
 }
 
-// Tira o no da fila, mas nao libera a memoria dele.
-static void desligar_no(FilaChamados *fila, NoFila *anterior, NoFila *atual) {
+// Tira o chamado da fila sem liberar a memoria dele.
+static void desligar_no(FilaChamados *fila, Chamado *anterior, Chamado *atual) {
     if (anterior == NULL) {
         fila->inicio = atual->prox;
     } else {
@@ -51,9 +53,9 @@ void inicializar_central_chamados(CentralChamados *central) {
 
 int existe_chamado_pendente(CentralChamados *central, int uc) {
     for (int i = 0; i < NUM_NIVEIS_URGENCIA; i++) {
-        NoFila *atual = central->filas[i].inicio;
+        Chamado *atual = central->filas[i].inicio;
         while (atual != NULL) {
-            if (atual->dados->uc_instalacao == uc) {
+            if (atual->uc_instalacao == uc) {
                 return 1;
             }
             atual = atual->prox;
@@ -62,8 +64,8 @@ int existe_chamado_pendente(CentralChamados *central, int uc) {
     return 0;
 }
 
-Chamado* abrir_chamado(CentralChamados *central, NoAVL *raiz_instalacoes, int uc, TipoChamado tipo, int *codigo_erro) {
-    Instalacao *inst = buscar_instalacao(raiz_instalacoes, uc);
+Chamado* abrir_chamado(CentralChamados *central, ArvoreInstalacoes *arvore_instalacoes, int uc, TipoChamado tipo, int *codigo_erro) {
+    Instalacao *inst = buscar_instalacao(arvore_instalacoes, uc);
     if (inst == NULL) {
         *codigo_erro = 1;
         return NULL;
@@ -76,10 +78,7 @@ Chamado* abrir_chamado(CentralChamados *central, NoAVL *raiz_instalacoes, int uc
     }
 
     Chamado *novo = (Chamado*) malloc(sizeof(Chamado));
-    NoFila *no = (NoFila*) malloc(sizeof(NoFila));
-    if (novo == NULL || no == NULL) {
-        free(novo);
-        free(no);
+    if (novo == NULL) {
         *codigo_erro = 3;
         return NULL;
     }
@@ -90,10 +89,9 @@ Chamado* abrir_chamado(CentralChamados *central, NoAVL *raiz_instalacoes, int uc
     novo->nome_equipe[0] = '\0';
     novo->status = STATUS_CHM_ABERTO;
 
-    inst->status = INST_SEM_ENERGIA;
+    marcar_instalacao_sem_energia(arvore_instalacoes, inst);
 
-    no->dados = novo;
-    enfileirar(&central->filas[novo->urgencia - 1], no);
+    enfileirar(&central->filas[novo->urgencia - 1], novo);
 
     *codigo_erro = 0;
     return novo;
@@ -103,10 +101,7 @@ Chamado* consultar_chamado_nivel(CentralChamados *central, int nivel) {
     if (nivel < 0 || nivel >= NUM_NIVEIS_URGENCIA) {
         return NULL;
     }
-    if (central->filas[nivel].inicio == NULL) {
-        return NULL;
-    }
-    return central->filas[nivel].inicio->dados;
+    return central->filas[nivel].inicio;
 }
 
 Chamado* consultar_proximo_chamado(CentralChamados *central) {
@@ -129,10 +124,12 @@ Chamado* remover_chamado_nivel(CentralChamados *central, int nivel) {
         return NULL;
     }
 
-    NoFila *removido = fila->inicio;
-    Chamado *chm = removido->dados;
-    desligar_no(fila, NULL, removido);
-    free(removido); // o Chamado continua na memoria, so o no da fila sai
+    Chamado *chm = fila->inicio;
+    desligar_no(fila, NULL, chm);
+
+    // O mesmo no sera religado no historico depois do encerramento.
+    chm->prox = NULL;
+    chm->ant = NULL;
     return chm;
 }
 
@@ -146,24 +143,22 @@ Chamado* remover_proximo_chamado(CentralChamados *central) {
     return NULL;
 }
 
-Chamado* cancelar_chamado(CentralChamados *central, NoAVL *raiz_instalacoes, int uc) {
+Chamado* cancelar_chamado(CentralChamados *central, ArvoreInstalacoes *arvore_instalacoes, int uc) {
     for (int i = 0; i < NUM_NIVEIS_URGENCIA; i++) {
         FilaChamados *fila = &central->filas[i];
-        NoFila *atual = fila->inicio;
-        NoFila *anterior = NULL;
+        Chamado *atual = fila->inicio;
+        Chamado *anterior = NULL;
 
         while (atual != NULL) {
-            if (atual->dados->uc_instalacao == uc) {
-                Chamado *chm = atual->dados;
+            if (atual->uc_instalacao == uc) {
                 desligar_no(fila, anterior, atual);
-                free(atual);
+                atual->prox = NULL;
+                atual->ant = NULL;
 
-                chm->status = STATUS_CHM_CANCELADO;
-                Instalacao *inst = buscar_instalacao(raiz_instalacoes, uc);
-                if (inst != NULL) {
-                    inst->status = INST_COM_ENERGIA;
-                }
-                return chm; // o main manda esse chamado para o historico
+                atual->status = STATUS_CHM_CANCELADO;
+                Instalacao *inst = buscar_instalacao(arvore_instalacoes, uc);
+                marcar_instalacao_com_energia(arvore_instalacoes, inst);
+                return atual; // o main manda esse chamado para o historico
             }
             anterior = atual;
             atual = atual->prox;
@@ -176,13 +171,13 @@ void listar_chamados_pendentes(CentralChamados *central) {
     int encontrou = 0;
 
     for (int i = 0; i < NUM_NIVEIS_URGENCIA; i++) {
-        NoFila *atual = central->filas[i].inicio;
+        Chamado *atual = central->filas[i].inicio;
         while (atual != NULL) {
             encontrou = 1;
             printf("[Urgencia %d] UC: %d | Problema: %s\n",
-                   atual->dados->urgencia,
-                   atual->dados->uc_instalacao,
-                   nome_tipo_chamado(atual->dados->tipo));
+                   atual->urgencia,
+                   atual->uc_instalacao,
+                   nome_tipo_chamado(atual->tipo));
             atual = atual->prox;
         }
     }
@@ -194,10 +189,9 @@ void listar_chamados_pendentes(CentralChamados *central) {
 
 void liberar_central_chamados(CentralChamados *central) {
     for (int i = 0; i < NUM_NIVEIS_URGENCIA; i++) {
-        NoFila *atual = central->filas[i].inicio;
+        Chamado *atual = central->filas[i].inicio;
         while (atual != NULL) {
-            NoFila *prox = atual->prox;
-            free(atual->dados);
+            Chamado *prox = atual->prox;
             free(atual);
             atual = prox;
         }

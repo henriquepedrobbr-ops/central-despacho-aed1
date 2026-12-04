@@ -5,22 +5,17 @@
 
 #define ITENS_POR_PAGINA 5
 
-typedef struct no_historico {
-    Chamado *dados;
-    struct no_historico *ant;
-    struct no_historico *prox;
-} NoHistorico;
-
+// O proprio Chamado e o no da lista duplamente encadeada do historico.
 typedef struct {
-    NoHistorico *inicio;
-    NoHistorico *fim;
+    Chamado *inicio;
+    Chamado *fim;
     int total;
 } HistoricoChamados;
 
 void inicializar_historico(HistoricoChamados *hist);
 
-// Retorno: 1 = registrou, 0 = sem memoria
-int registrar_no_historico(HistoricoChamados *hist, Chamado *chm);
+// Reaproveita o mesmo no do chamado; nao aloca memoria.
+void registrar_no_historico(HistoricoChamados *hist, Chamado *chm);
 void navegar_historico(HistoricoChamados *hist);
 
 void consultar_historico_por_equipe(HistoricoChamados *hist, const char *nome_equipe);

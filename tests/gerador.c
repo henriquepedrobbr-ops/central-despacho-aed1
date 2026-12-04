@@ -1,10 +1,20 @@
 // Gerador de dados fictícios para a Central de Despacho.
-// Uso: ./gerador [instalacoes] [equipes] [chamados] [semente] > entrada.txt
-//      ./central < entrada.txt
-// Escreve em stdout a sequência de entradas (opções de menu e dados) que um
-// operador digitaria. Todos os nomes e números são fictícios.
+//
+// Modo menu (padrão):
+//   ./gerador [instalacoes] [equipes] [chamados] [semente] > entrada.txt
+//   ./central < entrada.txt
+//
+// Modo dados (gera arquivos fictícios e um roteiro de carga):
+//   ./gerador --dados [instalacoes] [equipes] [chamados] [semente]
+//   ./central < entrada_carga.txt
+//
+// No modo dados são criados:
+//   instalacoes.txt, equipes.txt, chamados.txt  (dados para inspeção)
+//   entrada_carga.txt                           (roteiro consumido pela central)
+// Todos os nomes e números são fictícios.
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static const char *PRIMEIROS[] = {"Maria", "Joao", "Ana", "Pedro", "Lucia", "Carlos", "Julia", "Paulo",
                                   "Fernanda", "Rafael", "Camila", "Bruno", "Larissa", "Diego", "Patricia", "Tiago"};
@@ -16,27 +26,57 @@ static const char *ESSENCIAIS[] = {"Hospital Ficticio", "Bomba Dagua Ficticia", 
 #define N_SOBRE (int)(sizeof(SOBRENOMES) / sizeof(SOBRENOMES[0]))
 #define N_ESS (int)(sizeof(ESSENCIAIS) / sizeof(ESSENCIAIS[0]))
 
-int main(int argc, char **argv) {
-    int ni = (argc > 1) ? atoi(argv[1]) : 30;
-    int ne = (argc > 2) ? atoi(argv[2]) : 4;
-    int nc = (argc > 3) ? atoi(argv[3]) : 20;
-    unsigned seed = (argc > 4) ? (unsigned) atoi(argv[4]) : 1u;
+// O gerador não inclui os cabeçalhos do sistema; o limite precisa ser repetido aqui.
+#define TAM_NOME_TITULAR 64
 
-    if (ni < 1) ni = 1;
-    if (ne < 2) ne = 2;     // ao menos uma equipe de cada especialidade
-    if (ne > 99) ne = 99;
-    if (nc < 3) nc = 3;
+typedef struct {
+    int uc;
+    char titular[TAM_NOME_TITULAR];
+    int tipo;
+} InstalacaoDados;
 
-    srand(seed);
+typedef struct {
+    char nome[50];
+    int tipo;
+} EquipeDados;
 
-    // UCs únicas (faixas disjuntas) e embaralhadas para exercitar as rotações da AVL
+typedef struct {
+    int uc;
+    int tipo;
+} ChamadoDados;
+
+static void ajustar_parametros(int *ni, int *ne, int *nc) {
+    if (*ni < 1) *ni = 1;
+    if (*ne < 2) *ne = 2;     // ao menos uma equipe de cada especialidade
+    if (*ne > 99) *ne = 99;
+    if (*nc < 3) *nc = 3;
+}
+
+static int *gerar_ucs(int ni) {
+    // UCs únicas (faixas disjuntas) e embaralhadas para exercitar as rotações da AVL.
     int *ucs = (int*) malloc((size_t) ni * sizeof(int));
-    if (ucs == NULL) return 1;
-    for (int i = 0; i < ni; i++) ucs[i] = 1000000 + i * 10 + rand() % 10;
+    if (ucs == NULL) {
+        return NULL;
+    }
+
+    for (int i = 0; i < ni; i++) {
+        ucs[i] = 1000000 + i * 10 + rand() % 10;
+    }
     for (int i = ni - 1; i > 0; i--) {
         int j = rand() % (i + 1);
-        int t = ucs[i]; ucs[i] = ucs[j]; ucs[j] = t;
+        int t = ucs[i];
+        ucs[i] = ucs[j];
+        ucs[j] = t;
     }
+    return ucs;
+}
+
+// Modo tradicional: imprime o roteiro completo de um operador nos menus.
+static void emitir_menu(int ni, int ne, int nc, unsigned seed) {
+    srand(seed);
+
+    int *ucs = gerar_ucs(ni);
+    if (ucs == NULL) return;
 
     // --- Cadastros (menu 3) ---
     printf("3\n1\n");                                   // Gestao -> Instalacoes
@@ -107,5 +147,155 @@ int main(int argc, char **argv) {
 
     printf("0\n");                                      // encerra
     free(ucs);
+}
+
+static int abrir_arquivo(const char *nome, FILE **saida) {
+    *saida = fopen(nome, "w");
+    if (*saida == NULL) {
+        fprintf(stderr, "Nao foi possivel criar '%s'.\n", nome);
+        return 0;
+    }
+    return 1;
+}
+
+// Modo --dados: grava arquivos fictícios e o roteiro de carga completo.
+static int emitir_dados(int ni, int ne, int nc, unsigned seed) {
+    srand(seed);
+
+    int *ucs = gerar_ucs(ni);
+    if (ucs == NULL) {
+        return 1;
+    }
+
+    InstalacaoDados *instalacoes = (InstalacaoDados*) malloc((size_t) ni * sizeof(InstalacaoDados));
+    EquipeDados *equipes = (EquipeDados*) malloc((size_t) ne * sizeof(EquipeDados));
+    ChamadoDados *chamados = (ChamadoDados*) malloc((size_t) nc * sizeof(ChamadoDados));
+    if (instalacoes == NULL || equipes == NULL || chamados == NULL) {
+        free(ucs);
+        free(instalacoes);
+        free(equipes);
+        free(chamados);
+        return 1;
+    }
+
+    for (int i = 0; i < ni; i++) {
+        instalacoes[i].uc = ucs[i];
+        instalacoes[i].tipo = 1 + rand() % 4;
+        if (instalacoes[i].tipo == 4) {
+            snprintf(instalacoes[i].titular, sizeof(instalacoes[i].titular),
+                     "%s %d", ESSENCIAIS[rand() % N_ESS], i);
+        } else {
+            snprintf(instalacoes[i].titular, sizeof(instalacoes[i].titular),
+                     "%s %s", PRIMEIROS[rand() % N_PRIM], SOBRENOMES[rand() % N_SOBRE]);
+        }
+    }
+
+    for (int e = 0; e < ne; e++) {
+        equipes[e].tipo = (e == 0) ? 1 : (e == 1) ? 2 : 1 + rand() % 2;
+        snprintf(equipes[e].nome, sizeof(equipes[e].nome), "Equipe %02d", e + 1);
+    }
+
+    for (int c = 0; c < nc; c++) {
+        chamados[c].uc = ucs[rand() % ni];
+        chamados[c].tipo = 1 + rand() % 4;
+    }
+
+    FILE *saida = NULL;
+
+    if (!abrir_arquivo("instalacoes.txt", &saida)) {
+        free(ucs); free(instalacoes); free(equipes); free(chamados);
+        return 1;
+    }
+    fprintf(saida, "# uc;titular;tipo\n");
+    for (int i = 0; i < ni; i++) {
+        fprintf(saida, "%d;%s;%d\n", instalacoes[i].uc, instalacoes[i].titular, instalacoes[i].tipo);
+    }
+    fclose(saida);
+
+    if (!abrir_arquivo("equipes.txt", &saida)) {
+        free(ucs); free(instalacoes); free(equipes); free(chamados);
+        return 1;
+    }
+    fprintf(saida, "# nome;especialidade (1=Linha viva, 2=Rede)\n");
+    for (int e = 0; e < ne; e++) {
+        fprintf(saida, "%s;%d\n", equipes[e].nome, equipes[e].tipo);
+    }
+    fclose(saida);
+
+    if (!abrir_arquivo("chamados.txt", &saida)) {
+        free(ucs); free(instalacoes); free(equipes); free(chamados);
+        return 1;
+    }
+    fprintf(saida, "# uc;tipo (1=Fio caido, 2=Poste danificado, 3=Transformador com defeito, 4=Falta de energia)\n");
+    for (int c = 0; c < nc; c++) {
+        fprintf(saida, "%d;%d\n", chamados[c].uc, chamados[c].tipo);
+    }
+    fclose(saida);
+
+    if (!abrir_arquivo("entrada_carga.txt", &saida)) {
+        free(ucs); free(instalacoes); free(equipes); free(chamados);
+        return 1;
+    }
+
+    // Cadastro de todas as instalações.
+    fprintf(saida, "3\n1\n");
+    for (int i = 0; i < ni; i++) {
+        fprintf(saida, "1\n%d\n%s\n%d\n", instalacoes[i].uc, instalacoes[i].titular, instalacoes[i].tipo);
+    }
+    fprintf(saida, "0\n");
+
+    // Cadastro das equipes.
+    fprintf(saida, "2\n");
+    for (int e = 0; e < ne; e++) {
+        fprintf(saida, "1\n%s\n%d\n", equipes[e].nome, equipes[e].tipo);
+    }
+    fprintf(saida, "0\n0\n");
+
+    // Abertura de todos os chamados.
+    fprintf(saida, "1\n");
+    for (int c = 0; c < nc; c++) {
+        fprintf(saida, "1\n%d\n%d\n", chamados[c].uc, chamados[c].tipo);
+    }
+    fprintf(saida, "0\n");
+
+    // Despacho e encerramento em rodadas: uma equipe por vez, depois todas concluem.
+    fprintf(saida, "2\n");
+    for (int r = 0; r < nc; r++) {
+        fprintf(saida, "1\n");
+        for (int e = 0; e < ne; e++) {
+            fprintf(saida, "4\n%s\n", equipes[e].nome);
+        }
+    }
+    fprintf(saida, "0\n0\n");
+
+    fclose(saida);
+
+    printf("Dados gerados: instalacoes.txt (%d), equipes.txt (%d), chamados.txt (%d), entrada_carga.txt\n",
+           ni, ne, nc);
+    printf("Execute: ./central < entrada_carga.txt\n");
+
+    free(ucs);
+    free(instalacoes);
+    free(equipes);
+    free(chamados);
+    return 0;
+}
+
+int main(int argc, char **argv) {
+    int modo_dados = (argc > 1 && strcmp(argv[1], "--dados") == 0);
+    int base = modo_dados ? 2 : 1;
+
+    int ni = (argc > base) ? atoi(argv[base]) : 30;
+    int ne = (argc > base + 1) ? atoi(argv[base + 1]) : 4;
+    int nc = (argc > base + 2) ? atoi(argv[base + 2]) : 20;
+    unsigned seed = (argc > base + 3) ? (unsigned) atoi(argv[base + 3]) : 1u;
+
+    ajustar_parametros(&ni, &ne, &nc);
+
+    if (modo_dados) {
+        return emitir_dados(ni, ne, nc, seed);
+    }
+
+    emitir_menu(ni, ne, nc, seed);
     return 0;
 }

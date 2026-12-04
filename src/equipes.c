@@ -99,6 +99,23 @@ int cadastrar_equipe(GestaoEquipes *gestao, Equipe *nova_equipe) {
     return 1;
 }
 
+Chamado* consultar_proximo_despachavel(CentralChamados *central, GestaoEquipes *gestao) {
+    // Mesma regra do despacho: percorre as urgencias e devolve o primeiro
+    // chamado cuja especialidade tenha equipe disponivel.
+    for (int i = 0; i < NUM_NIVEIS_URGENCIA; i++) {
+        Chamado *chm = consultar_chamado_nivel(central, i);
+        if (chm == NULL) {
+            continue;
+        }
+
+        TipoEquipe tipo = tipo_equipe_necessario(chm->tipo);
+        if (equipe_disponivel(gestao->disp_inicio, tipo) != NULL) {
+            return chm;
+        }
+    }
+    return NULL;
+}
+
 int despachar_proximo_chamado(GestaoEquipes *gestao, CentralChamados *central) {
     int tem_chamado = 0;
 
@@ -144,7 +161,7 @@ int despachar_proximo_chamado(GestaoEquipes *gestao, CentralChamados *central) {
     return 0;
 }
 
-Chamado* finalizar_atendimento_equipe(GestaoEquipes *gestao, NoAVL *raiz_instalacoes, const char *nome_equipe) {
+Chamado* finalizar_atendimento_equipe(GestaoEquipes *gestao, ArvoreInstalacoes *arvore_instalacoes, const char *nome_equipe) {
     NoEquipe *atual = gestao->atend_inicio;
     NoEquipe *anterior = NULL;
 
@@ -164,10 +181,8 @@ Chamado* finalizar_atendimento_equipe(GestaoEquipes *gestao, NoAVL *raiz_instala
 
     if (chm != NULL) {
         chm->status = STATUS_CHM_CONCLUIDO;
-        Instalacao *inst = buscar_instalacao(raiz_instalacoes, chm->uc_instalacao);
-        if (inst != NULL) {
-            inst->status = INST_COM_ENERGIA;
-        }
+        Instalacao *inst = buscar_instalacao(arvore_instalacoes, chm->uc_instalacao);
+        marcar_instalacao_com_energia(arvore_instalacoes, inst);
     }
 
     equipe->status = EQP_DISPONIVEL;
