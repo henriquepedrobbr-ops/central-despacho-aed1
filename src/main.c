@@ -7,6 +7,7 @@
 #include "historico.h"
 #include "entrada.h"
 #include "nomes.h"
+#include "terminal.h"
 
 #define MSG_TIPO_INST "Tipo (1-Residencial, 2-Comercial, 3-Industrial, 4-Servico Essencial): "
 #define MSG_TIPO_CHM  "Problema (1-Fio caido, 2-Poste danificado, 3-Transformador com defeito, 4-Falta de energia): "
@@ -153,9 +154,9 @@ static void menu_equipes(GestaoEquipes *gestao) {
 
             int resultado = cadastrar_equipe(gestao, nova);
             if (resultado == 1) {
-                printf("Equipe '%s' cadastrada com sucesso!\n", nova->nome);
+                printf(GREEN "Equipe '%s' cadastrada com sucesso!" RESET "\n", nova->nome);
             } else if (resultado == 0) {
-                printf("Erro: Ja existe uma equipe com o nome '%s'.\n", nova->nome);
+                printf(RED "Erro: Ja existe uma equipe com o nome '%s'." RESET "\n", nova->nome);
                 free(nova);
             } else {
                 printf("Erro de memoria ao cadastrar equipe.\n");
@@ -372,7 +373,7 @@ static void menu_atendimento(CentralChamados *central, NoAVL *raiz_instalacoes, 
                 printf("Aviso: Falha de memoria ao registrar no historico.\n");
                 free(concluido);
             } else {
-                printf("Atendimento da UC %d encerrado e registrado no historico! Equipe '%s' disponivel.\n",
+                printf(GREEN "Atendimento da UC %d encerrado e registrado no historico! Equipe '%s' disponivel." RESET "\n",
                        concluido->uc_instalacao, nome_equipe);
             }
         }
@@ -394,13 +395,19 @@ static void menu_cadastros_historico(NoAVL **arvore_instalacoes, GestaoEquipes *
 
         switch (opcao) {
             case 1:
+                limpar_tela();
                 menu_instalacoes(arvore_instalacoes);
+                limpar_tela();
                 break;
             case 2:
+                limpar_tela();
                 menu_equipes(gestao);
+                limpar_tela();
                 break;
             case 3:
+                limpar_tela();
                 menu_historico(historico);
+                limpar_tela();
                 break;
             default:
                 break;
@@ -415,38 +422,47 @@ int main(void) {
     HistoricoChamados historico;
     int opcao;
 
+    inicializar_terminal();
     inicializar_central_chamados(&central_chamados);
     inicializar_gestao_equipes(&gestao_equipes);
     inicializar_historico(&historico);
+    limpar_tela();
 
     do {
-        printf("\n==================================================\n");
-        printf("   SISTEMA DE DESPACHO - REDE ELETRICA (CEEE)\n");
-        printf("==================================================\n");
-        printf("1. Fase de Abertura (Operador de Atendimento)\n");
-        printf("2. Fase de Atendimento (Coordenador de Despacho)\n");
-        printf("3. Gestao de Cadastros e Historico\n");
-        printf("0. Encerrar Sistema\n");
+        printf("\n" BOLD CYAN "==================================================" RESET "\n");
+        printf(BOLD CYAN "   SISTEMA DE DESPACHO - REDE ELETRICA (CEEE)" RESET "\n");
+        printf(BOLD CYAN "==================================================" RESET "\n");
+        printf(YELLOW "1." RESET " Fase de Abertura (Operador de Atendimento)\n");
+        printf(YELLOW "2." RESET " Fase de Atendimento (Coordenador de Despacho)\n");
+        printf(YELLOW "3." RESET " Gestao de Cadastros e Historico\n");
+        printf(RED "0." RESET " Encerrar Sistema\n");
         if (!ler_int("Escolha uma opcao: ", 0, 3, &opcao)) {
             opcao = 0;
         }
 
         switch (opcao) {
             case 1:
+                limpar_tela();
                 menu_abertura(&central_chamados, arvore_instalacoes, &gestao_equipes, &historico);
+                limpar_tela();
                 break;
             case 2:
+                limpar_tela();
                 menu_atendimento(&central_chamados, arvore_instalacoes, &gestao_equipes, &historico);
+                limpar_tela();
                 break;
             case 3:
+                limpar_tela();
                 menu_cadastros_historico(&arvore_instalacoes, &gestao_equipes, &historico);
+                limpar_tela();
                 break;
             default:
                 break;
         }
     } while (opcao != 0);
 
-    printf("\nEncerrando o sistema e liberando memoria...\n");
+    limpar_tela();
+    printf("\n" GREEN "Encerrando o sistema e liberando memoria..." RESET "\n");
     liberar_central_chamados(&central_chamados);
     liberar_gestao_equipes(&gestao_equipes);
     liberar_historico(&historico);

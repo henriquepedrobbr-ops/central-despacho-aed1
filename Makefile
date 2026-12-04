@@ -7,7 +7,7 @@ OBJ_DIR  = build
 
 SRCS    = $(SRC_DIR)/main.c $(SRC_DIR)/instalacoes.c $(SRC_DIR)/chamados.c \
           $(SRC_DIR)/equipes.c $(SRC_DIR)/historico.c $(SRC_DIR)/entrada.c \
-          $(SRC_DIR)/nomes.c
+          $(SRC_DIR)/nomes.c $(SRC_DIR)/terminal.c
 OBJS    = $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(SRCS))
 GEN_OBJ = $(OBJ_DIR)/gerador.o
 
