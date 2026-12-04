@@ -19,17 +19,18 @@ static void menu_instalacoes(NoAVL **raiz) {
 
     do {
         printf("\n");
-        printf(BOLD BLUE  "  +----------------------------------------------+\n" RESET);
-        printf(BOLD BLUE  "  |" RESET BOLD WHITE "      GERENCIAR INSTALACOES (MODULO 1)       " BOLD BLUE "|\n" RESET);
-        printf(BOLD BLUE  "  +----------------------------------------------+\n" RESET);
-        printf(BOLD GREEN "  [1]" RESET " Cadastrar instalacao\n");
-        printf(BOLD GREEN "  [2]" RESET " Buscar instalacao por UC\n");
-        printf(BOLD GREEN "  [3]" RESET " Atualizar instalacao\n");
-        printf(BOLD GREEN "  [4]" RESET " Remover instalacao\n");
-        printf(BOLD GREEN "  [5]" RESET " Listar instalacoes sem energia\n");
-        printf(BOLD GREEN "  [6]" RESET " Listar instalacoes por tipo\n");
-        printf(BOLD RED   "  [0]" RESET " Voltar\n");
-        if (!ler_int(BOLD WHITE "  >> Escolha uma opcao: " RESET, 0, 6, &opcao)) {
+        printf(BOLD BLUE   "                +----------------------------------------------+\n" RESET);
+        printf(BOLD BLUE   "                |" RESET BOLD WHITE "      GERENCIAR INSTALACOES (MODULO 1)       " BOLD BLUE "|\n" RESET);
+        printf(BOLD BLUE   "                +----------------------------------------------+\n" RESET);
+        printf("\n");
+        printf(BOLD GREEN "                          [1]" RESET " Cadastrar instalacao\n");
+        printf(BOLD GREEN "                          [2]" RESET " Buscar instalacao por UC\n");
+        printf(BOLD GREEN "                          [3]" RESET " Atualizar instalacao\n");
+        printf(BOLD GREEN "                          [4]" RESET " Remover instalacao\n");
+        printf(BOLD GREEN "                          [5]" RESET " Listar instalacoes sem energia\n");
+        printf(BOLD GREEN "                          [6]" RESET " Listar instalacoes por tipo\n");
+        printf(BOLD RED   "                          [0]" RESET " Voltar\n");
+        if (!ler_int(BOLD YELLOW "                        >> Escolha uma opcao: " RESET, 0, 6, &opcao)) {
             return;
         }
 
@@ -131,15 +132,16 @@ static void menu_equipes(GestaoEquipes *gestao) {
 
     do {
         printf("\n");
-        printf(BOLD BLUE  "  +----------------------------------------------+\n" RESET);
-        printf(BOLD BLUE  "  |" RESET BOLD WHITE "        GERENCIAR EQUIPES (MODULO 3)         " BOLD BLUE "|\n" RESET);
-        printf(BOLD BLUE  "  +----------------------------------------------+\n" RESET);
-        printf(BOLD GREEN "  [1]" RESET " Cadastrar nova equipe\n");
-        printf(BOLD GREEN "  [2]" RESET " Listar todas as equipes\n");
-        printf(BOLD GREEN "  [3]" RESET " Consultar equipe pelo nome\n");
-        printf(BOLD GREEN "  [4]" RESET " Consultar qual equipe atende uma UC\n");
-        printf(BOLD RED   "  [0]" RESET " Voltar\n");
-        if (!ler_int(BOLD WHITE "  >> Escolha uma opcao: " RESET, 0, 4, &opcao)) {
+        printf(BOLD BLUE   "                +----------------------------------------------+\n" RESET);
+        printf(BOLD BLUE   "                |" RESET BOLD WHITE "        GERENCIAR EQUIPES (MODULO 3)         " BOLD BLUE "|\n" RESET);
+        printf(BOLD BLUE   "                +----------------------------------------------+\n" RESET);
+        printf("\n");
+        printf(BOLD GREEN "                          [1]" RESET " Cadastrar nova equipe\n");
+        printf(BOLD GREEN "                          [2]" RESET " Listar todas as equipes\n");
+        printf(BOLD GREEN "                          [3]" RESET " Consultar equipe pelo nome\n");
+        printf(BOLD GREEN "                          [4]" RESET " Consultar qual equipe atende uma UC\n");
+        printf(BOLD RED   "                          [0]" RESET " Voltar\n");
+        if (!ler_int(BOLD YELLOW "                        >> Escolha uma opcao: " RESET, 0, 4, &opcao)) {
             return;
         }
 
@@ -209,16 +211,17 @@ static void menu_historico(HistoricoChamados *historico) {
 
     do {
         printf("\n");
-        printf(BOLD BLUE  "  +----------------------------------------------+\n" RESET);
-        printf(BOLD BLUE  "  |" RESET BOLD WHITE "    HISTORICO DE ATENDIMENTOS (MODULO 4)     " BOLD BLUE "|\n" RESET);
-        printf(BOLD BLUE  "  +----------------------------------------------+\n" RESET);
-        printf(BOLD GREEN "  [1]" RESET " Navegar pelo historico (paginas de %d chamados)\n", ITENS_POR_PAGINA);
-        printf(BOLD GREEN "  [2]" RESET " Consultar chamados atendidos por uma equipe\n");
-        printf(BOLD GREEN "  [3]" RESET " Consultar chamados de uma instalacao (UC)\n");
-        printf(BOLD GREEN "  [4]" RESET " Consultar chamados cancelados\n");
-        printf(BOLD GREEN "  [5]" RESET " Consultar chamados por tipo de problema\n");
-        printf(BOLD RED   "  [0]" RESET " Voltar\n");
-        if (!ler_int(BOLD WHITE "  >> Escolha uma opcao: " RESET, 0, 5, &opcao)) {
+        printf(BOLD BLUE   "                +----------------------------------------------+\n" RESET);
+        printf(BOLD BLUE   "                |" RESET BOLD WHITE "    HISTORICO DE ATENDIMENTOS (MODULO 4)     " BOLD BLUE "|\n" RESET);
+        printf(BOLD BLUE   "                +----------------------------------------------+\n" RESET);
+        printf("\n");
+        printf(BOLD GREEN "                          [1]" RESET " Navegar pelo historico (paginas de %d chamados)\n", ITENS_POR_PAGINA);
+        printf(BOLD GREEN "                          [2]" RESET " Consultar chamados atendidos por uma equipe\n");
+        printf(BOLD GREEN "                          [3]" RESET " Consultar chamados de uma instalacao (UC)\n");
+        printf(BOLD GREEN "                          [4]" RESET " Consultar chamados cancelados\n");
+        printf(BOLD GREEN "                          [5]" RESET " Consultar chamados por tipo de problema\n");
+        printf(BOLD RED   "                          [0]" RESET " Voltar\n");
+        if (!ler_int(BOLD YELLOW "                        >> Escolha uma opcao: " RESET, 0, 5, &opcao)) {
             return;
         }
 
@@ -257,16 +260,17 @@ static void menu_abertura(CentralChamados *central, NoAVL *raiz_instalacoes, Ges
 
     do {
         printf("\n");
-        printf(BOLD CYAN  "  +----------------------------------------------+\n" RESET);
-        printf(BOLD CYAN  "  |" RESET BOLD WHITE "     FASE DE ABERTURA (Atendimento)          " BOLD CYAN "|\n" RESET);
-        printf(BOLD CYAN  "  +----------------------------------------------+\n" RESET);
-        printf(BOLD GREEN "  [1]" RESET " Receber ligacao (Abrir novo chamado)\n");
-        printf(BOLD GREEN "  [2]" RESET " Consultar status de solicitacao por UC\n");
-        printf(BOLD GREEN "  [3]" RESET " Cancelar chamado pendente\n");
-        printf(BOLD GREEN "  [4]" RESET " Consultar proximo chamado da fila\n");
-        printf(BOLD GREEN "  [5]" RESET " Listar todos os chamados pendentes\n");
-        printf(BOLD RED   "  [0]" RESET " Voltar ao menu principal\n");
-        if (!ler_int(BOLD WHITE "  >> Escolha uma opcao: " RESET, 0, 5, &opcao)) {
+        printf(BOLD CYAN   "                +----------------------------------------------+\n" RESET);
+        printf(BOLD CYAN   "                |" RESET BOLD WHITE "     FASE DE ABERTURA (Atendimento)          " BOLD CYAN "|\n" RESET);
+        printf(BOLD CYAN   "                +----------------------------------------------+\n" RESET);
+        printf("\n");
+        printf(BOLD GREEN "                          [1]" RESET " Receber ligacao (Abrir novo chamado)\n");
+        printf(BOLD GREEN "                          [2]" RESET " Consultar status de solicitacao por UC\n");
+        printf(BOLD GREEN "                          [3]" RESET " Cancelar chamado pendente\n");
+        printf(BOLD GREEN "                          [4]" RESET " Consultar proximo chamado da fila\n");
+        printf(BOLD GREEN "                          [5]" RESET " Listar todos os chamados pendentes\n");
+        printf(BOLD RED   "                          [0]" RESET " Voltar ao menu principal\n");
+        if (!ler_int(BOLD YELLOW "                        >> Escolha uma opcao: " RESET, 0, 5, &opcao)) {
             return;
         }
 
@@ -345,15 +349,16 @@ static void menu_atendimento(CentralChamados *central, NoAVL *raiz_instalacoes, 
 
     do {
         printf("\n");
-        printf(BOLD CYAN  "  +----------------------------------------------+\n" RESET);
-        printf(BOLD CYAN  "  |" RESET BOLD WHITE "  FASE DE ATENDIMENTO (Despacho de Equipes) " BOLD CYAN "|\n" RESET);
-        printf(BOLD CYAN  "  +----------------------------------------------+\n" RESET);
-        printf(BOLD GREEN "  [1]" RESET " Despachar equipe para o chamado mais urgente\n");
-        printf(BOLD GREEN "  [2]" RESET " Acompanhar equipes em atendimento\n");
-        printf(BOLD GREEN "  [3]" RESET " Listar equipes disponiveis\n");
-        printf(BOLD GREEN "  [4]" RESET " Encerrar atendimento de uma equipe\n");
-        printf(BOLD RED   "  [0]" RESET " Voltar ao menu principal\n");
-        if (!ler_int(BOLD WHITE "  >> Escolha uma opcao: " RESET, 0, 4, &opcao)) {
+        printf(BOLD CYAN   "                +----------------------------------------------+\n" RESET);
+        printf(BOLD CYAN   "                |" RESET BOLD WHITE "  FASE DE ATENDIMENTO (Despacho de Equipes) " BOLD CYAN "|\n" RESET);
+        printf(BOLD CYAN   "                +----------------------------------------------+\n" RESET);
+        printf("\n");
+        printf(BOLD GREEN "                          [1]" RESET " Despachar equipe para o chamado mais urgente\n");
+        printf(BOLD GREEN "                          [2]" RESET " Acompanhar equipes em atendimento\n");
+        printf(BOLD GREEN "                          [3]" RESET " Listar equipes disponiveis\n");
+        printf(BOLD GREEN "                          [4]" RESET " Encerrar atendimento de uma equipe\n");
+        printf(BOLD RED   "                          [0]" RESET " Voltar ao menu principal\n");
+        if (!ler_int(BOLD YELLOW "                        >> Escolha uma opcao: " RESET, 0, 4, &opcao)) {
             return;
         }
 
@@ -400,14 +405,15 @@ static void menu_cadastros_historico(NoAVL **arvore_instalacoes, GestaoEquipes *
 
     do {
         printf("\n");
-        printf(BOLD MAGENTA "  +----------------------------------------------+\n" RESET);
-        printf(BOLD MAGENTA "  |" RESET BOLD WHITE "            GESTAO E HISTORICO               " BOLD MAGENTA "|\n" RESET);
-        printf(BOLD MAGENTA "  +----------------------------------------------+\n" RESET);
-        printf(BOLD GREEN "  [1]" RESET " Gerenciar Instalacoes (Modulo 1)\n");
-        printf(BOLD GREEN "  [2]" RESET " Gerenciar Equipes (Modulo 3)\n");
-        printf(BOLD GREEN "  [3]" RESET " Historico e Consultas Estrategicas (Modulo 4)\n");
-        printf(BOLD RED   "  [0]" RESET " Voltar ao menu principal\n");
-        if (!ler_int(BOLD WHITE "  >> Escolha uma opcao: " RESET, 0, 3, &opcao)) {
+        printf(BOLD MAGENTA "                +----------------------------------------------+\n" RESET);
+        printf(BOLD MAGENTA "                |" RESET BOLD WHITE "            GESTAO E HISTORICO               " BOLD MAGENTA "|\n" RESET);
+        printf(BOLD MAGENTA "                +----------------------------------------------+\n" RESET);
+        printf("\n");
+        printf(BOLD GREEN "                          [1]" RESET " Gerenciar Instalacoes (Modulo 1)\n");
+        printf(BOLD GREEN "                          [2]" RESET " Gerenciar Equipes (Modulo 3)\n");
+        printf(BOLD GREEN "                          [3]" RESET " Historico e Consultas Estrategicas (Modulo 4)\n");
+        printf(BOLD RED   "                          [0]" RESET " Voltar ao menu principal\n");
+        if (!ler_int(BOLD YELLOW "                        >> Escolha uma opcao: " RESET, 0, 3, &opcao)) {
             return;
         }
 
@@ -448,24 +454,31 @@ int main(void) {
 
     do {
         printf("\n");
-        printf(BOLD CYAN  "   ???????????????????   ???????????????????  ?????? ???     \n" RESET);
-        printf(BOLD CYAN  "  ?????????????????????  ???????????????????????????????     \n" RESET);
-        printf(BOLD BLUE  "  ???     ??????  ?????? ???   ???   ???????????????????     \n" RESET);
-        printf(BOLD BLUE  "  ???     ??????  ??????????   ???   ???????????????????     \n" RESET);
-        printf(BOLD MAGENTA "  ??????????????????? ??????   ???   ???  ??????  ???????????\n" RESET);
-        printf(BOLD MAGENTA "   ??????????????????  ?????   ???   ???  ??????  ???????????\n" RESET);
+        printf(BOLD CYAN    "                 +======================================================+\n" RESET);
+        printf(BOLD CYAN    "                 |                                                      |\n" RESET);
+        printf(BOLD YELLOW  "                 |" RESET BOLD WHITE   "    ____ _____ _   _ _____ ____      _    _           " BOLD YELLOW  "|\n" RESET);
+        printf(BOLD YELLOW  "                 |" RESET BOLD WHITE   "   / ___| ____| \\ | |_   _|  _ \\    / \\  | |          " BOLD YELLOW  "|\n" RESET);
+        printf(BOLD GREEN   "                 |" RESET BOLD WHITE   "  | |   |  _| |  \\| | | | | |_) |  / _ \\ | |          " BOLD GREEN   "|\n" RESET);
+        printf(BOLD GREEN   "                 |" RESET BOLD WHITE   "  | |___| |___| |\\  | | | |  _ <  / ___ \\| |___       " BOLD GREEN   "|\n" RESET);
+        printf(BOLD CYAN    "                 |" RESET BOLD WHITE   "   \\____|_____|_| \\_| |_| |_| \\_\\/_/   \\_\\_____|      " BOLD CYAN    "|\n" RESET);
+        printf(BOLD CYAN    "                 |                                                      |\n" RESET);
+        printf(BOLD MAGENTA "                 |" RESET BOLD YELLOW  "      SISTEMA DE DESPACHO - REDE ELETRICA (CEEE)      " BOLD MAGENTA "|\n" RESET);
+        printf(BOLD MAGENTA "                 |" RESET BOLD BLUE    "            Central de Atendimento Tecnico            " BOLD MAGENTA "|\n" RESET);
+        printf(BOLD CYAN    "                 |                                                      |\n" RESET);
+        printf(BOLD CYAN    "                 +======================================================+\n" RESET);
         printf("\n");
-        printf(BOLD YELLOW "  ????????????????????????????????????????????????????????????\n" RESET);
-        printf(BOLD YELLOW "  ?" RESET BOLD WHITE "        SISTEMA DE DESPACHO - REDE ELETRICA (CEEE)        " BOLD YELLOW "?\n" RESET);
-        printf(BOLD YELLOW "  ????????????????????????????????????????????????????????????\n" RESET);
+        printf(BOLD WHITE   "                        -------- MENU PRINCIPAL --------\n" RESET);
         printf("\n");
-        printf(BOLD GREEN  "   [1]" RESET "  " CYAN "Fase de Abertura" RESET "      (Operador de Atendimento)\n");
-        printf(BOLD GREEN  "   [2]" RESET "  " CYAN "Fase de Atendimento" RESET "   (Coordenador de Despacho)\n");
-        printf(BOLD GREEN  "   [3]" RESET "  " CYAN "Gestao e Historico" RESET "    (Cadastros e Consultas)\n");
+        printf(BOLD GREEN   "                          [1]" RESET "  " CYAN "Fase de Abertura" RESET "\n");
+        printf(WHITE        "                               " RESET MAGENTA "(Operador de Atendimento)" RESET "\n");
+        printf(BOLD GREEN   "                          [2]" RESET "  " CYAN "Fase de Atendimento" RESET "\n");
+        printf(WHITE        "                               " RESET MAGENTA "(Coordenador de Despacho)" RESET "\n");
+        printf(BOLD GREEN   "                          [3]" RESET "  " CYAN "Gestao e Historico" RESET "\n");
+        printf(WHITE        "                               " RESET MAGENTA "(Cadastros e Consultas)" RESET "\n");
         printf("\n");
-        printf(BOLD RED    "   [0]" RESET "  Sair do sistema\n");
+        printf(BOLD RED     "                          [0]" RESET "  " RED "Sair do sistema" RESET "\n");
         printf("\n");
-        if (!ler_int(BOLD WHITE "   >> Escolha uma opcao: " RESET, 0, 3, &opcao)) {
+        if (!ler_int(BOLD YELLOW "                        >> Escolha uma opcao: " RESET, 0, 3, &opcao)) {
             opcao = 0;
         }
 
