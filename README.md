@@ -12,6 +12,7 @@ Sistema em linguagem C para gerenciar o cadastro de unidades consumidoras (UCs),
 - [Organização dos Arquivos](#organização-dos-arquivos)
 - [Estruturas de Dados Escolhidas e Justificativas](#estruturas-de-dados-escolhidas-e-justificativas)
 - [Regras Técnicas Atendidas](#regras-técnicas-atendidas)
+- [Verificação](#verificação)
 - [Decisões de Projeto](#decisões-de-projeto)
 - [Decisões Tomadas Onde o Enunciado É Omisso](#decisões-tomadas-onde-o-enunciado-é-omisso)
 
@@ -52,14 +53,10 @@ Atalhos disponíveis no [Makefile](Makefile):
 ```bash
 make teste      # gera entrada.txt e executa a central com o fluxo simulado
 make carga      # 100000 instalações, 8 equipes e 5000 chamados (saída em /dev/null)
-make valgrind   # executa o mesmo cenário sob valgrind --leak-check=full (Linux)
+make valgrind   # cenário de carga (2000/6/1500) sob valgrind --leak-check=full (Linux)
 ```
 
-No Windows, também foi validado com **Dr. Memory** (`0` vazamentos e `0` erros):
-
-```powershell
-drmemory -batch -- central.exe < entrada.txt
-```
+No Windows, a validação de memória foi feita com **Dr. Memory** e **AddressSanitizer**; os comandos e resultados estão na seção [Verificação](#verificação).
 
 Se a entrada padrão atingir `EOF` em qualquer menu ou leitura, o programa encerra em cascata e libera toda a memória alocada.
 
@@ -72,6 +69,8 @@ central-despacho-aed1/
 ├── Makefile            # Automação de compilação (-Wall -Wextra -Iinclude), testes e Valgrind
 ├── README.md           # Documentação, justificativas das estruturas e decisões de projeto
 ├── .gitignore          # Ignora binários, objetos (build/) e arquivos temporários
+├── icon.ico            # Ícone do executável (Windows)
+├── icon.rc             # Recurso de ícone compilado pelo windres
 ├── include/            # Cabeçalhos (.h) com interfaces e entidades
 │   ├── estruturas.h    # Enums e structs Instalacao, Equipe, Chamado
 │   ├── instalacoes.h   # Módulo 1 — Árvore AVL
@@ -80,7 +79,8 @@ central-despacho-aed1/
 │   ├── historico.h     # Módulo 4 — Lista duplamente encadeada
 │   ├── menus.h         # Interface dos menus e do cabeçalho visual
 │   ├── entrada.h       # Leitura segura via fgets + strtol
-│   └── nomes.h         # Conversão de enums para texto
+│   ├── nomes.h         # Conversão de enums para texto
+│   └── terminal.h      # Cores ANSI, limpeza de tela e espera
 ├── src/                # Implementações (.c)
 │   ├── main.c          # Inicialização, laço principal e liberação final
 │   ├── menus.c         # Menus das fases de Abertura, Atendimento e Gestão/Histórico
@@ -89,7 +89,8 @@ central-despacho-aed1/
 │   ├── equipes.c       # Implementação das listas e despacho de equipes
 │   ├── historico.c     # Implementação do histórico paginado e consultas
 │   ├── entrada.c       # Validação de inteiros, textos, \r\n e EOF
-│   └── nomes.c         # Nomes legíveis para tipos e status
+│   ├── nomes.c         # Nomes legíveis para tipos e status
+│   └── terminal.c      # Terminal para Windows e POSIX (cores, limpeza, espera)
 └── tests/              # Ferramentas de teste e simulação
     └── gerador.c       # Gerador de dados fictícios (modos menu e --dados)
 ```
@@ -103,6 +104,7 @@ central-despacho-aed1/
 | `src/historico.c` + `include/historico.h` | **Módulo 4** — Lista duplamente encadeada com paginação de 5 itens e consultas estratégicas |
 | `src/entrada.c` + `include/entrada.h` | Leitura segura com `fgets` + `strtol` (validação de faixa, tratamento de `\r\n` e saída limpa em `EOF`) |
 | `src/nomes.c` + `include/nomes.h` | Conversão dos enums de tipos e status para texto legível |
+| `src/terminal.c` + `include/terminal.h` | Cores ANSI, limpeza de tela e espera, com implementação para Windows e POSIX |
 | `src/menus.c` + `include/menus.h` | Menus das fases de Abertura, Atendimento e Gestão/Histórico e cabeçalho visual padrão |
 | `src/main.c` | Apenas inicialização, laço do menu principal e liberação final das estruturas |
 | `tests/gerador.c` | Gerador de dados fictícios nos modos menu e `--dados` (testes funcionais, de carga e de memória) |
@@ -172,7 +174,28 @@ O sistema utiliza **quatro estruturas de dados distintas**, cada uma escolhida d
   - `NoEquipe` é reaproveitado diretamente entre as listas de disponíveis e em atendimento.
   - O próprio `Chamado` carrega `prox` e `ant` e é usado como nó da fila de urgência e do histórico. O mesmo bloco de memória criado na abertura percorre fila, atendimento e histórico, sem cópia e sem `free`/`malloc` na troca de estrutura.
   - Na AVL, remoções com dois filhos trocam apenas os ponteiros `dados`.
-- **Zero vazamentos de memória:** todas as quatro estruturas são integralmente liberadas no encerramento normal ou por `EOF` (inclusive chamados ainda pendentes na fila ou em atendimento ativo). Validado com **Dr. Memory 2.6.20434** (`0` erros, `0` bytes vazados em cenários normais, borda, `EOF` e carga).
+- **Zero vazamentos de memória:** todas as quatro estruturas são integralmente liberadas no encerramento normal ou por `EOF` (inclusive chamados ainda pendentes na fila ou em atendimento ativo). Validado com **Dr. Memory** e **AddressSanitizer**; os comandos e resultados estão na seção [Verificação](#verificação).
+
+---
+
+## Verificação
+
+Os testes abaixo foram executados no ambiente de desenvolvimento. O alvo `make valgrind` é destinado a Linux; no Windows nativo, a checagem de memória foi feita com Dr. Memory e AddressSanitizer.
+
+| Verificação | Comando | Resultado |
+|---|---|---|
+| Compilação limpa | `make clean && make` | Compilou `central` e `gerador` sem erros nem avisos com `-Wall -Wextra` |
+| Fluxo funcional | `make teste` | Executou o roteiro simulado completo (cadastros, buscas, atualizações, remoções, abertura, cancelamento, despachos, encerramentos e histórico) |
+| Carga | `make carga` | Processou 100000 instalações, 8 equipes e 5000 chamados; concluído com saída descartada em `/dev/null` (≈3 min neste ambiente) |
+| Memória — Dr. Memory | `drmemory -batch -- central.exe < e.txt` | `0` bytes vazados, `0` vazamentos possíveis e `0` handles vazados; os únicos relatos são 2 stack probes do CRT do MinGW, sem erros de heap |
+| Memória — AddressSanitizer | compilação com MSVC `/fsanitize=address` | Cenários normal e de carga terminaram sem relatos de erro (detecção de vazamentos não é suportada no Windows) |
+| Cenário manual | UC2 (essencial) e UC1 (residencial) com equipes `Rede`; UC3 (`Fio caído`) sem equipe `Linha viva` | UC2 e UC1 despachados; UC3 permaneceu na fila e a consulta exibiu `Chamado mais urgente aguardando equipe Linha viva: UC 3` |
+
+O cenário manual confirma a regra de bloqueio seletivo: o chamado de maior urgência sem equipe compatível não impede o despacho dos demais, mas permanece no início de sua fila e é destacado na consulta.
+
+Os dois relatos do Dr. Memory no modo completo são *stack probes* de 8 bytes além do topo da pilha em `_pei386_runtime_relocator` e `__pformat_int` (CRT/biblioteca do MinGW), sem relação com a heap ou com as estruturas do projeto. No modo `-leaks_only`, o relatório de vazamentos é limpo.
+
+> **Valgrind no Windows:** o alvo `make valgrind` executa `valgrind --leak-check=full ...` e deve ser usado em Linux (ou WSL). Como o Valgrind não roda nativamente no Windows, a validação local foi feita com Dr. Memory e AddressSanitizer.
 
 ---
 
@@ -188,6 +211,7 @@ O sistema utiliza **quatro estruturas de dados distintas**, cada uma escolhida d
 8. **Contador de instalações sem energia:** mantido no cabeçalho da AVL e atualizado em $O(1)$ na abertura, no cancelamento e no encerramento do atendimento. A listagem continua percorrendo a árvore em-ordem.
 9. **Nome do titular:** limitado a `TAM_NOME_TITULAR = 64` para reduzir a memória por instalação; entradas maiores são truncadas com segurança.
 10. **Validação de entrada:** toda leitura usa `entrada.c` (`fgets` + `strtol`), rejeitando números fora da faixa, entradas vazias/só espaços e tratando quebras `\r\n` e `EOF`.
+11. **Entrada redirecionada no Windows:** a codepage do console é ajustada com `SetConsoleOutputCP`/`SetConsoleCP` em vez de `system("chcp ...")`, pois um comando externo com `stdin` redirecionado pode consumir a entrada e encerrar o programa em `EOF`. Assim, `./central < arquivo` funciona também no Windows.
 
 ---
 

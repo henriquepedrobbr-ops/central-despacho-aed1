@@ -12,9 +12,11 @@ int terminal_interativo(void) {
 }
 
 void inicializar_terminal(void) {
-    // Ajusta a acentuacao no terminal do Windows.
-    system("chcp 65001 > nul");
+    // Ajusta a codepage do console pelas APIs do Windows.
+    // Evita system("chcp ..."), que com stdin redirecionado pode consumir
+    // a entrada antes do primeiro fgets e encerrar o programa em EOF.
     SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
 }
 
 void limpar_tela(void) {
