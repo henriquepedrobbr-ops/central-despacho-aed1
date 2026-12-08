@@ -60,6 +60,10 @@ No Windows, a validação de memória foi feita com **Dr. Memory** e **AddressSa
 
 Se a entrada padrão atingir `EOF` em qualquer menu ou leitura, o programa encerra em cascata e libera toda a memória alocada.
 
+### Persistência binária
+
+Ao iniciar, a central carrega automaticamente `central.bin`, quando o arquivo existir. Ao sair normalmente ou receber `EOF`, grava nesse arquivo os cadastros de instalações e equipes e os chamados que ainda aguardam despacho. Os chamados pendentes mantêm suas faixas de urgência e a ordem FIFO. O formato tem assinatura e versão; se o arquivo estiver inválido ou incompleto, o sistema informa o problema e começa com estruturas vazias. Equipes que estavam em atendimento voltam como disponíveis; chamados já despachados e o histórico continuam apenas durante a execução atual.
+
 ---
 
 ## Organização dos Arquivos
