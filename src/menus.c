@@ -51,6 +51,7 @@ void menu_instalacoes(ArvoreInstalacoes *arvore) {
 
             nova->tipo = (TipoInstalacao) tipo;
             nova->status = INST_COM_ENERGIA;
+            nova->tem_chamado = 0;
 
             int sucesso = inserir_instalacao(arvore, nova);
             if (sucesso == 1) {
@@ -73,11 +74,12 @@ void menu_instalacoes(ArvoreInstalacoes *arvore) {
             if (inst == NULL) {
                 printf("Instalacao UC %d nao encontrada.\n", uc);
             } else {
-                printf("\n[Encontrada] UC: %d | Titular: %s | Tipo: %s | Status: %s\n",
+                printf("\n[Encontrada] UC: %d | Titular: %s | Tipo: %s | Status: %s | Chamado ativo: %s\n",
                        inst->uc,
                        inst->nome_titular,
                        nome_tipo_instalacao(inst->tipo),
-                       inst->status == INST_COM_ENERGIA ? "Com energia" : "Sem energia");
+                       inst->status == INST_COM_ENERGIA ? "Com energia" : "Sem energia",
+                       instalacao_tem_chamado(inst) ? "Sim" : "Nao");
             }
 
         } else if (opcao == 3) {
@@ -286,14 +288,14 @@ void menu_abertura(CentralChamados *central, ArvoreInstalacoes *arvore_instalaco
                 return;
             }
 
-            if (existe_chamado_pendente(central, uc)) {
-                printf("A solicitacao da UC %d ja foi aberta e aguarda despacho na fila.\n", uc);
+            if (!verificar_chamado_ativo_instalacao(arvore_instalacoes, uc)) {
+                printf("Nao ha chamado aberto ou em atendimento para a UC %d.\n", uc);
             } else {
                 Equipe *equipe = consultar_equipe_por_uc(gestao, uc);
                 if (equipe != NULL) {
                     printf("O chamado da UC %d ja esta em atendimento pela equipe '%s'.\n", uc, equipe->nome);
                 } else {
-                    printf("Nao ha chamado aberto ou em atendimento para a UC %d.\n", uc);
+                    printf("A solicitacao da UC %d ja foi aberta e aguarda despacho na fila.\n", uc);
                 }
             }
 

@@ -183,6 +183,7 @@ Chamado* finalizar_atendimento_equipe(GestaoEquipes *gestao, ArvoreInstalacoes *
         chm->status = STATUS_CHM_CONCLUIDO;
         Instalacao *inst = buscar_instalacao(arvore_instalacoes, chm->uc_instalacao);
         marcar_instalacao_com_energia(arvore_instalacoes, inst);
+        marcar_instalacao_sem_chamado(inst);
     }
 
     equipe->status = EQP_DISPONIVEL;

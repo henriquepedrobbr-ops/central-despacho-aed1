@@ -51,7 +51,11 @@ void inicializar_central_chamados(CentralChamados *central) {
     }
 }
 
-int existe_chamado_pendente(CentralChamados *central, int uc) {
+int existe_chamado_pendente(CentralChamados *central, ArvoreInstalacoes *arvore_instalacoes, int uc) {
+    if (!verificar_chamado_ativo_instalacao(arvore_instalacoes, uc)) {
+        return 0;
+    }
+
     for (int i = 0; i < NUM_NIVEIS_URGENCIA; i++) {
         Chamado *atual = central->filas[i].inicio;
         while (atual != NULL) {
@@ -71,8 +75,8 @@ Chamado* abrir_chamado(CentralChamados *central, ArvoreInstalacoes *arvore_insta
         return NULL;
     }
 
-    // Sem energia quer dizer que essa UC ja tem chamado aberto ou em atendimento.
-    if (inst->status == INST_SEM_ENERGIA) {
+    // Verifica diretamente na flag da instalacao na AVL se ja existe chamado ativo.
+    if (instalacao_tem_chamado(inst)) {
         *codigo_erro = 2;
         return NULL;
     }
@@ -90,6 +94,7 @@ Chamado* abrir_chamado(CentralChamados *central, ArvoreInstalacoes *arvore_insta
     novo->status = STATUS_CHM_ABERTO;
 
     marcar_instalacao_sem_energia(arvore_instalacoes, inst);
+    marcar_instalacao_com_chamado(inst);
 
     enfileirar(&central->filas[novo->urgencia - 1], novo);
 
@@ -144,6 +149,11 @@ Chamado* remover_proximo_chamado(CentralChamados *central) {
 }
 
 Chamado* cancelar_chamado(CentralChamados *central, ArvoreInstalacoes *arvore_instalacoes, int uc) {
+    Instalacao *inst = buscar_instalacao(arvore_instalacoes, uc);
+    if (inst == NULL || !instalacao_tem_chamado(inst)) {
+        return NULL;
+    }
+
     for (int i = 0; i < NUM_NIVEIS_URGENCIA; i++) {
         FilaChamados *fila = &central->filas[i];
         Chamado *atual = fila->inicio;
@@ -156,8 +166,8 @@ Chamado* cancelar_chamado(CentralChamados *central, ArvoreInstalacoes *arvore_in
                 atual->ant = NULL;
 
                 atual->status = STATUS_CHM_CANCELADO;
-                Instalacao *inst = buscar_instalacao(arvore_instalacoes, uc);
                 marcar_instalacao_com_energia(arvore_instalacoes, inst);
+                marcar_instalacao_sem_chamado(inst);
                 return atual; // o main manda esse chamado para o historico
             }
             anterior = atual;

@@ -27,7 +27,7 @@ Chamado* consultar_chamado_nivel(CentralChamados *central, int nivel);
 Chamado* remover_proximo_chamado(CentralChamados *central);
 Chamado* remover_chamado_nivel(CentralChamados *central, int nivel);
 Chamado* cancelar_chamado(CentralChamados *central, ArvoreInstalacoes *arvore_instalacoes, int uc);
-int existe_chamado_pendente(CentralChamados *central, int uc);
+int existe_chamado_pendente(CentralChamados *central, ArvoreInstalacoes *arvore_instalacoes, int uc);
 void listar_chamados_pendentes(CentralChamados *central);
 
 void liberar_central_chamados(CentralChamados *central);

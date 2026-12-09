@@ -57,6 +57,7 @@ typedef struct {
     char nome_titular[TAM_NOME_TITULAR];
     TipoInstalacao tipo;
     StatusInstalacao status;
+    int tem_chamado;
 } Instalacao;
 
 typedef struct equipe {

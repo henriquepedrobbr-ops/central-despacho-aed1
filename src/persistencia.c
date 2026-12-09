@@ -23,11 +23,6 @@ typedef struct {
     uint32_t chamados;
 } CabecalhoDados;
 
-static uint32_t contar_instalacoes(NoAVL *no) {
-    if (no == NULL) return 0;
-    return 1u + contar_instalacoes(no->esq) + contar_instalacoes(no->dir);
-}
-
 static uint32_t contar_equipes_lista(NoEquipe *no) {
     uint32_t total = 0;
     while (no != NULL) {
@@ -49,15 +44,18 @@ static uint32_t contar_chamados(CentralChamados *central) {
     return total;
 }
 
-static int gravar_instalacoes(FILE *arquivo, NoAVL *no) {
-    if (no == NULL) return 1;
-    if (!gravar_instalacoes(arquivo, no->esq)) return 0;
-    int32_t uc = (int32_t) no->dados->uc;
-    int32_t tipo = (int32_t) no->dados->tipo;
+static int gravar_instalacao_cb(void *dado, void *contexto) {
+    const Instalacao *inst = (const Instalacao *) dado;
+    FILE *arquivo = (FILE *) contexto;
+
+    int32_t uc = (int32_t) inst->uc;
+    int32_t tipo = (int32_t) inst->tipo;
     if (fwrite(&uc, sizeof uc, 1, arquivo) != 1 ||
-        fwrite(no->dados->nome_titular, sizeof no->dados->nome_titular, 1, arquivo) != 1 ||
-        fwrite(&tipo, sizeof tipo, 1, arquivo) != 1) return 0;
-    return gravar_instalacoes(arquivo, no->dir);
+        fwrite(inst->nome_titular, sizeof inst->nome_titular, 1, arquivo) != 1 ||
+        fwrite(&tipo, sizeof tipo, 1, arquivo) != 1) {
+        return 0;
+    }
+    return 1;
 }
 
 static int gravar_lista_equipes(FILE *arquivo, NoEquipe *no) {
@@ -94,13 +92,13 @@ int salvar_dados(ArvoreInstalacoes *arvore, GestaoEquipes *equipes,
     CabecalhoDados cabecalho;
     memcpy(cabecalho.magic, assinatura, sizeof assinatura);
     cabecalho.versao = VERSAO_DADOS;
-    cabecalho.instalacoes = contar_instalacoes(arvore->raiz);
+    cabecalho.instalacoes = (uint32_t) contar_total_instalacoes(arvore);
     cabecalho.equipes = contar_equipes_lista(equipes->disp_inicio) +
                          contar_equipes_lista(equipes->atend_inicio);
     cabecalho.chamados = contar_chamados(central);
 
     int ok = fwrite(&cabecalho, sizeof cabecalho, 1, arquivo) == 1 &&
-             gravar_instalacoes(arquivo, arvore->raiz) &&
+             percorrer_instalacoes(arvore, gravar_instalacao_cb, arquivo) &&
              gravar_lista_equipes(arquivo, equipes->disp_inicio) &&
              gravar_lista_equipes(arquivo, equipes->atend_inicio) &&
              gravar_chamados(arquivo, central);
@@ -144,8 +142,9 @@ static int ler_instalacoes(FILE *arquivo, uint32_t total, ArvoreInstalacoes *arv
         inst->uc = (int) uc;
         inst->tipo = (TipoInstalacao) tipo;
         // Chamados em atendimento nao sao persistidos; somente a fila sera
-        // restaurada e marcara suas instalacoes como sem energia.
+        // restaurada e marcara suas instalacoes como sem energia e com chamado.
         inst->status = INST_COM_ENERGIA;
+        inst->tem_chamado = 0;
         int resultado = inserir_instalacao(arvore, inst);
         if (resultado != 1) {
             free(inst);
@@ -190,7 +189,7 @@ static int ler_chamados(FILE *arquivo, uint32_t total, ArvoreInstalacoes *arvore
             urgencia < URGENCIA_RISCO_VIDA || urgencia > URGENCIA_DEMAIS_CASOS) return 0;
 
         Instalacao *inst = buscar_instalacao(arvore, (int) uc);
-        if (inst == NULL || inst->status != INST_COM_ENERGIA) return 0;
+        if (inst == NULL || instalacao_tem_chamado(inst)) return 0;
         Chamado *chm = (Chamado*) malloc(sizeof *chm);
         if (chm == NULL) return 0;
         chm->uc_instalacao = (int) uc;
@@ -201,6 +200,7 @@ static int ler_chamados(FILE *arquivo, uint32_t total, ArvoreInstalacoes *arvore
         chm->prox = NULL;
         chm->ant = NULL;
         marcar_instalacao_sem_energia(arvore, inst);
+        marcar_instalacao_com_chamado(inst);
         FilaChamados *fila = &central->filas[urgencia - 1];
         if (fila->fim == NULL) fila->inicio = chm;
         else fila->fim->prox = chm;
