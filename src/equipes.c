@@ -45,7 +45,7 @@ static void liberar_equipe_cb(void *dado) {
     if (eq == NULL) {
         return;
     }
-    // Se o programa terminar com chamado em atendimento, ele tambem precisa ser liberado.
+    // Libera o chamado se o programa encerrar durante o atendimento.
     if (eq->chamado_em_atendimento != NULL) {
         free(eq->chamado_em_atendimento);
     }
@@ -103,8 +103,6 @@ Chamado* consultar_proximo_despachavel(CentralChamados *central, GestaoEquipes *
         return NULL;
     }
 
-    // Mesma regra do despacho: percorre as urgencias e devolve o primeiro
-    // chamado cuja especialidade tenha equipe disponivel.
     for (int i = 0; i < NUM_NIVEIS_URGENCIA; i++) {
         Chamado *chm = consultar_chamado_nivel(central, i);
         if (chm == NULL) {
@@ -126,7 +124,6 @@ int despachar_proximo_chamado(GestaoEquipes *gestao, CentralChamados *central) {
 
     int tem_chamado = 0;
 
-    // Procura o chamado mais urgente que tenha uma equipe compativel livre.
     for (int i = 0; i < NUM_NIVEIS_URGENCIA; i++) {
         Chamado *chm = consultar_chamado_nivel(central, i);
         if (chm == NULL) {
@@ -135,13 +132,19 @@ int despachar_proximo_chamado(GestaoEquipes *gestao, CentralChamados *central) {
         tem_chamado = 1;
 
         TipoEquipe tipo = tipo_equipe_necessario(chm->tipo);
-        Equipe *equipe = (Equipe *) lista_remover(gestao->lista_equipes_disponiveis, &tipo, comparar_equipe_tipo);
+        Equipe *equipe = (Equipe *) lista_buscar(gestao->lista_equipes_disponiveis, &tipo, comparar_equipe_tipo);
         if (equipe == NULL) {
             continue;
         }
 
         if (!lista_inserir_fim(gestao->lista_equipes_ocupadas, equipe)) {
-            lista_inserir_inicio(gestao->lista_equipes_disponiveis, equipe);
+            return -1;
+        }
+        // Só remove da origem depois de alocar o nó de destino.
+        Equipe *removida = (Equipe *) lista_remover(gestao->lista_equipes_disponiveis,
+                                                     &tipo, comparar_equipe_tipo);
+        if (removida != equipe) {
+            lista_remover(gestao->lista_equipes_ocupadas, equipe->nome, comparar_equipe_nome);
             return -1;
         }
 
@@ -166,8 +169,18 @@ Chamado* finalizar_atendimento_equipe(GestaoEquipes *gestao, ArvoreInstalacoes *
         return NULL;
     }
 
-    Equipe *equipe = (Equipe *) lista_remover(gestao->lista_equipes_ocupadas, nome_equipe, comparar_equipe_nome);
+    Equipe *equipe = (Equipe *) lista_buscar(gestao->lista_equipes_ocupadas, nome_equipe, comparar_equipe_nome);
     if (equipe == NULL) {
+        return NULL;
+    }
+
+    if (!lista_inserir_fim(gestao->lista_equipes_disponiveis, equipe)) {
+        return NULL;
+    }
+    Equipe *removida = (Equipe *) lista_remover(gestao->lista_equipes_ocupadas,
+                                                 nome_equipe, comparar_equipe_nome);
+    if (removida != equipe) {
+        lista_remover(gestao->lista_equipes_disponiveis, nome_equipe, comparar_equipe_nome);
         return NULL;
     }
 
@@ -182,8 +195,6 @@ Chamado* finalizar_atendimento_equipe(GestaoEquipes *gestao, ArvoreInstalacoes *
     equipe->status = EQP_DISPONIVEL;
     equipe->chamado_em_atendimento = NULL;
 
-    // Quem terminou vai para o fim da lista de equipes disponiveis.
-    lista_inserir_fim(gestao->lista_equipes_disponiveis, equipe);
     return chm;
 }
 

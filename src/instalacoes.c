@@ -106,7 +106,6 @@ int remover_instalacao(ArvoreInstalacoes *arvore, int uc) {
         return 0;
     }
 
-    // Nao deixa remover uma UC que ainda tem chamado aberto ou em atendimento.
     if (instalacao_tem_chamado(inst) || inst->status == INST_SEM_ENERGIA) {
         return -1;
     }

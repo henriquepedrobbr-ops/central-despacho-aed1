@@ -20,10 +20,10 @@ TipoEquipe tipo_equipe_necessario(TipoChamado tipo) {
     return EQP_REDE;
 }
 
-static void restaurar_fila(Fila *destino, Fila *aux) {
-    while (!fila_vazia(aux)) {
-        fila_enfileirar(destino, fila_desenfileirar(aux));
-    }
+static int comparar_chamado_uc(const void *chave, const void *dado) {
+    const int *uc = (const int *) chave;
+    const Chamado *chm = (const Chamado *) dado;
+    return (*uc == chm->uc_instalacao) ? 0 : 1;
 }
 
 void inicializar_central_chamados(CentralChamados *central) {
@@ -40,32 +40,18 @@ int existe_chamado_pendente(CentralChamados *central, ArvoreInstalacoes *arvore_
         return 0;
     }
 
-    Fila *aux = fila_criar();
-    if (aux == NULL) {
-        return 0;
-    }
-
-    int encontrou = 0;
     for (int i = 0; i < NUM_NIVEIS_URGENCIA; i++) {
-        Fila *fila = central->filas[i];
-        while (!fila_vazia(fila)) {
-            Chamado *chm = (Chamado *) fila_desenfileirar(fila);
-            if (chm->uc_instalacao == uc) {
-                encontrou = 1;
-            }
-            fila_enfileirar(aux, chm);
-        }
-        restaurar_fila(fila, aux);
-        if (encontrou) {
-            break;
+        if (fila_buscar(central->filas[i], &uc, comparar_chamado_uc) != NULL) {
+            return 1;
         }
     }
-
-    fila_destruir(aux, NULL);
-    return encontrou;
+    return 0;
 }
 
 Chamado* abrir_chamado(CentralChamados *central, ArvoreInstalacoes *arvore_instalacoes, int uc, TipoChamado tipo, int *codigo_erro) {
+    if (codigo_erro == NULL) {
+        return NULL;
+    }
     if (central == NULL || arvore_instalacoes == NULL) {
         *codigo_erro = 3;
         return NULL;
@@ -77,7 +63,6 @@ Chamado* abrir_chamado(CentralChamados *central, ArvoreInstalacoes *arvore_insta
         return NULL;
     }
 
-    // Verifica diretamente na flag da instalacao na AVL se ja existe chamado ativo.
     if (instalacao_tem_chamado(inst)) {
         *codigo_erro = 2;
         return NULL;
@@ -152,29 +137,13 @@ Chamado* cancelar_chamado(CentralChamados *central, ArvoreInstalacoes *arvore_in
         return NULL;
     }
 
-    Fila *aux = fila_criar();
-    if (aux == NULL) {
-        return NULL;
-    }
-
     Chamado *cancelado = NULL;
     for (int i = 0; i < NUM_NIVEIS_URGENCIA; i++) {
-        Fila *fila = central->filas[i];
-        while (!fila_vazia(fila)) {
-            Chamado *chm = (Chamado *) fila_desenfileirar(fila);
-            if (cancelado == NULL && chm->uc_instalacao == uc) {
-                cancelado = chm;
-            } else {
-                fila_enfileirar(aux, chm);
-            }
-        }
-        restaurar_fila(fila, aux);
+        cancelado = (Chamado *) fila_remover(central->filas[i], &uc, comparar_chamado_uc);
         if (cancelado != NULL) {
             break;
         }
     }
-
-    fila_destruir(aux, NULL);
 
     if (cancelado != NULL) {
         cancelado->status = STATUS_CHM_CANCELADO;
@@ -185,36 +154,30 @@ Chamado* cancelar_chamado(CentralChamados *central, ArvoreInstalacoes *arvore_in
     return cancelado;
 }
 
+typedef struct {
+    int encontrou;
+} ListagemChamadosCtx;
+
+static int imprimir_chamado_pendente(void *dado, void *contexto) {
+    const Chamado *chm = (const Chamado *) dado;
+    ListagemChamadosCtx *ctx = (ListagemChamadosCtx *) contexto;
+    ctx->encontrou = 1;
+    printf("[Urgencia %d] UC: %d | Problema: %s\n",
+           chm->urgencia, chm->uc_instalacao, nome_tipo_chamado(chm->tipo));
+    return 1;
+}
+
 void listar_chamados_pendentes(CentralChamados *central) {
     if (central == NULL) {
         printf("Nenhum chamado pendente na fila.\n");
         return;
     }
 
-    Fila *aux = fila_criar();
-    if (aux == NULL) {
-        printf("Erro de alocacao ao listar chamados.\n");
-        return;
-    }
-
-    int encontrou = 0;
+    ListagemChamadosCtx ctx = { 0 };
     for (int i = 0; i < NUM_NIVEIS_URGENCIA; i++) {
-        Fila *fila = central->filas[i];
-        while (!fila_vazia(fila)) {
-            Chamado *chm = (Chamado *) fila_desenfileirar(fila);
-            encontrou = 1;
-            printf("[Urgencia %d] UC: %d | Problema: %s\n",
-                   chm->urgencia,
-                   chm->uc_instalacao,
-                   nome_tipo_chamado(chm->tipo));
-            fila_enfileirar(aux, chm);
-        }
-        restaurar_fila(fila, aux);
+        fila_percorrer(central->filas[i], imprimir_chamado_pendente, &ctx);
     }
-
-    fila_destruir(aux, NULL);
-
-    if (!encontrou) {
+    if (!ctx.encontrou) {
         printf("Nenhum chamado pendente na fila.\n");
     }
 }

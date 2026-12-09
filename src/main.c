@@ -24,7 +24,7 @@ int main(void) {
     inicializar_gestao_equipes(&gestao_equipes);
     inicializar_historico(&historico);
     limpar_tela();
-    int dados = carregar_dados(&arvore_instalacoes, &gestao_equipes, &central_chamados);
+    int dados = carregar_dados(&arvore_instalacoes, &gestao_equipes, &central_chamados, &historico);
     if (dados == 1) {
         printf("Dados anteriores carregados de central.bin.\n");
     } else if (dados == -1) {
@@ -59,8 +59,8 @@ int main(void) {
 
     limpar_tela();
     printf("\n" BOLD GREEN "  Encerrando o sistema e liberando memoria..." RESET "\n\n");
-    if (salvar_dados(&arvore_instalacoes, &gestao_equipes, &central_chamados)) {
-        printf("Cadastros e chamados pendentes salvos em central.bin.\n");
+    if (salvar_dados(&arvore_instalacoes, &gestao_equipes, &central_chamados, &historico)) {
+        printf("Cadastros, chamados pendentes e historico salvos em central.bin.\n");
     } else {
         printf("Aviso: nao foi possivel salvar os dados em central.bin.\n");
     }

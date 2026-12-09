@@ -1,8 +1,6 @@
 #ifndef ESTRUTURAS_H
 #define ESTRUTURAS_H
 
-// Tipos e entidades usadas pelos quatro modulos.
-
 typedef enum {
     INST_RESIDENCIAL = 1,
     INST_COMERCIAL,
@@ -45,11 +43,9 @@ typedef enum {
     STATUS_CHM_CANCELADO
 } StatusChamado;
 
-// Equipe aponta para um chamado, entao a struct precisa ser declarada antes.
 typedef struct chamado Chamado;
 
-// Nome do titular limitado a 63 caracteres + terminador.
-// Reduz o tamanho de cada Instalacao na AVL; ver justificativa no README.
+// Limite de tamanho para reduzir o consumo de memória da AVL.
 #define TAM_NOME_TITULAR 64
 
 typedef struct {

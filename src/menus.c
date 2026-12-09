@@ -16,8 +16,6 @@ void imprimir_cabecalho(const char *cor, const char *titulo) {
     printf("\n");
 }
 
-// Se ler_int ou ler_texto retornarem 0 (fim do arquivo), os menus vao
-// retornando e o main libera tudo no final.
 void menu_instalacoes(ArvoreInstalacoes *arvore) {
     int opcao;
 
@@ -372,8 +370,12 @@ void menu_abertura(CentralChamados *central, ArvoreInstalacoes *arvore_instalaco
             if (cancelado == NULL) {
                 printf("Nenhum chamado pendente encontrado para a UC %d.\n", uc);
             } else {
-                registrar_no_historico(historico, cancelado);
-                printf("Chamado da UC %d cancelado e registrado no historico. Instalacao com energia novamente.\n", uc);
+                if (registrar_no_historico(historico, cancelado)) {
+                    printf("Chamado da UC %d cancelado e registrado no historico. Instalacao com energia novamente.\n", uc);
+                } else {
+                    free(cancelado);
+                    printf("Chamado cancelado, mas nao foi possivel adiciona-lo ao historico por falta de memoria.\n");
+                }
             }
 
         } else if (opcao == 4) {
@@ -448,9 +450,13 @@ void menu_atendimento(CentralChamados *central, ArvoreInstalacoes *arvore_instal
             if (concluido == NULL) {
                 printf("Equipe '%s' nao encontrada ou nao esta em atendimento.\n", nome_equipe);
             } else {
-                registrar_no_historico(historico, concluido);
-                printf(GREEN "Atendimento da UC %d encerrado e registrado no historico! Equipe '%s' disponivel." RESET "\n",
-                       concluido->uc_instalacao, nome_equipe);
+                if (registrar_no_historico(historico, concluido)) {
+                    printf(GREEN "Atendimento da UC %d encerrado e registrado no historico! Equipe '%s' disponivel." RESET "\n",
+                           concluido->uc_instalacao, nome_equipe);
+                } else {
+                    free(concluido);
+                    printf("Atendimento encerrado, mas nao foi possivel adiciona-lo ao historico por falta de memoria.\n");
+                }
             }
         }
     } while (opcao != 0);

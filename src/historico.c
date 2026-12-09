@@ -78,13 +78,16 @@ void inicializar_historico(HistoricoChamados *hist) {
     hist->lista = lista_dupla_criar();
 }
 
-void registrar_no_historico(HistoricoChamados *hist, Chamado *chm) {
-    if (chm == NULL) {
-        return;
+int registrar_no_historico(HistoricoChamados *hist, Chamado *chm) {
+    return hist != NULL && hist->lista != NULL && chm != NULL &&
+           lista_dupla_inserir_fim(hist->lista, chm);
+}
+
+int percorrer_historico(const HistoricoChamados *hist, ListaDuplaVisitar visitar, void *contexto) {
+    if (hist == NULL || hist->lista == NULL) {
+        return 0;
     }
-    if (hist == NULL || hist->lista == NULL || !lista_dupla_inserir_fim(hist->lista, chm)) {
-        free(chm);
-    }
+    return lista_dupla_percorrer(hist->lista, visitar, contexto);
 }
 
 size_t historico_total(const HistoricoChamados *hist) {

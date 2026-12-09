@@ -5,9 +5,7 @@
 
 static void descartar_resto_da_linha(void) {
     int c;
-    while ((c = getchar()) != '\n' && c != EOF) {
-        // so joga fora o resto da linha
-    }
+    while ((c = getchar()) != '\n' && c != EOF) {}
 }
 
 int ler_int(const char *msg, int min, int max, int *valor) {

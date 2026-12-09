@@ -50,7 +50,7 @@ Se a entrada padrão atingir `EOF` em qualquer menu ou leitura, o programa encer
 
 ### Persistência binária
 
-Ao iniciar, o sistema carrega automaticamente `central.bin` caso exista. Ao sair normalmente ou por `EOF`, salva em `central.bin` os cadastros de instalações, as equipes e os chamados que ainda aguardam despacho, mantendo as faixas de urgência e a ordem FIFO. O arquivo possui assinatura e versão; se estiver inválido ou incompleto, os dados parciais são descartados e o sistema inicia vazio. Equipes que estavam em atendimento retornam como disponíveis ao recarregar.
+Ao iniciar, o sistema carrega automaticamente `central.bin` caso exista. Ao sair normalmente ou por `EOF`, salva instalações, equipes, chamados pendentes e histórico. As filas mantêm as faixas de urgência e a ordem FIFO. O arquivo possui assinatura e versão, é gravado primeiro em arquivo temporário e substituído somente após a gravação completa. Arquivos da versão anterior (versão 1, sem histórico persistido) continuam compatíveis e são atualizados para a versão atual na próxima gravação. Se o arquivo estiver inválido ou incompleto, os dados parciais são descartados e o sistema inicia vazio. Equipes que estavam em atendimento retornam como disponíveis ao recarregar.
 
 ## Organização dos Arquivos
 
@@ -113,7 +113,7 @@ As quatro estruturas (`AVL`, `Fila`, `Lista` e `ListaDupla`) armazenam `void *` 
 ### Detalhes de implementação por módulo
 
 - **Instalações (`instalacoes.c`):** `ArvoreInstalacoes` encapsula `AVL *avl` e o contador `sem_energia` atualizado em $O(1)$. Cada `Instalacao` possui a flag `tem_chamado` (inicializada com `0`), atualizada na abertura, cancelamento e encerramento de chamados. Consultas de status por UC, prevenção de duplicidade, bloqueio de remoção da UC e pré-checagem de cancelamento consultam diretamente essa flag na AVL em $O(\log n)$, evitando varreduras nas filas de chamados e na lista de equipes. O nome do titular usa `TAM_NOME_TITULAR = 64` para reduzir o consumo de memória em bases grandes.
-- **Chamados (`chamados.c`):** `CentralChamados` usa um vetor com 3 instâncias de `Fila *`. Toda interação com os chamados pendentes segue estritamente a regra FIFO (`fila_enfileirar`, `fila_desenfileirar`, `fila_frente` e `fila_vazia`), sem percorrer ponteiros internos. Operações que precisam inspecionar ou filtrar a fila (listagem, cancelamento, contagem e gravação em disco) utilizam uma fila auxiliar temporária para manter a ordem original.
+- **Chamados (`chamados.c`):** `CentralChamados` usa um vetor com 3 instâncias de `Fila *`. A abertura, consulta do próximo e despacho usam operações FIFO (`fila_enfileirar`, `fila_frente` e `fila_desenfileirar`). A busca e o cancelamento usam callbacks públicos de comparação; a listagem e a persistência percorrem a fila sem removê-la nem alterar sua ordem.
 - **Equipes (`equipes.c`):** `GestaoEquipes` instancia `lista_equipes_disponiveis` e `lista_equipes_ocupadas` via `lista_criar()` e usa estritamente a interface pública de `Lista`. Novas equipes e equipes que encerram atendimento vão para o fim de `lista_equipes_disponiveis`, garantindo preferência a quem aguarda há mais tempo. Ao despachar, a primeira equipe livre com a especialidade necessária é removida da lista de disponíveis e inserida em `lista_equipes_ocupadas`.
 - **Histórico (`historico.c` e `menus.c`):** `HistoricoChamados` encapsula `ListaDupla *lista`, mantendo o módulo de domínio livre de leitura de entrada. A paginação bidirecional (5 itens por página) fica na camada de interface (`menus.c`), usando o iterador opaco `ListaDuplaIter`.
 
@@ -125,11 +125,17 @@ As quatro estruturas (`AVL`, `Fila`, `Lista` e `ListaDupla`) armazenam `void *` 
 - **Cancelamento apenas antes do despacho:** após uma equipe assumir o chamado, o encerramento ocorre somente pela conclusão do atendimento.
 - **Urgência fixa na abertura:** alterar o tipo da instalação depois não recalcula a urgência de um chamado já aberto.
 
+## Dúvidas encaminhadas ao professor
+
+Não houve dúvidas encaminhadas ao professor durante o desenvolvimento.
+
 ## Verificação
 
 | Verificação | Comando | Resultado |
 |---|---|---|
-| Compilação | `make clean && make` | Compila todos os módulos em `build/*.o` com `-Wall -Wextra` sem warnings nem erros |
-| Fluxo funcional | `make teste` | Executa o roteiro gerado pelo `gerador` cobrindo cadastros, buscas, atualizações, remoções, cancelamento, despacho e histórico |
-| Memória (Linux) | `gcc -Wall -Wextra -Werror -g -fsanitize=address,undefined ...` | Fluxos de carga (`./gerador 40 4 25 42`), paginação bidirecional, consultas e encerramento sem vazamentos ou erros de memória |
-| Carga (Windows / dev) | `make carga` / `drmemory` | 100000 instalações, 8 equipes e 5000 chamados validados no ambiente de desenvolvimento |
+| Compilação | `make clean && make` | Confirmada sem erros ou avisos com `-Wall -Wextra`. |
+| Memória (Linux) | `make valgrind` | Confirmada: 0 erros e nenhum vazamento no cenário de 2000 instalações, 6 equipes e 1500 chamados. |
+| Fluxo funcional | `make teste` | Alvo disponível para executar o roteiro fictício do gerador. |
+| Carga | `make carga` | Alvo disponível para processar 100000 instalações, 8 equipes e 5000 chamados. |
+
+O alvo `make valgrind` executa em `build/` para não ler nem sobrescrever o `central.bin` do diretório do projeto. Para verificar persistência, execute `central` duas vezes no mesmo diretório e confira cadastros, chamados pendentes e histórico após a segunda inicialização. Arquivos da versão 1, que não armazenavam histórico, continuam sendo lidos e convertidos para a versão atual na próxima gravação.

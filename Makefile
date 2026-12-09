@@ -5,7 +5,6 @@ INC_DIR  = include
 TEST_DIR = tests
 OBJ_DIR  = build
 
-# Camadas da arquitetura: TADs genericos, Dominio e Interface/IO.
 TAD_SRCS = $(SRC_DIR)/avl.c $(SRC_DIR)/fila.c $(SRC_DIR)/lista.c $(SRC_DIR)/lista_dupla.c
 DOM_SRCS = $(SRC_DIR)/instalacoes.c $(SRC_DIR)/equipes.c $(SRC_DIR)/chamados.c $(SRC_DIR)/historico.c
 IO_SRCS  = $(SRC_DIR)/main.c $(SRC_DIR)/menus.c $(SRC_DIR)/entrada.c \
@@ -45,15 +44,14 @@ teste: all
 	./gerador 30 4 20 1 > entrada.txt
 	./central < entrada.txt
 
-# Carga: 100000 instalacoes, 8 equipes e 5000 chamados.
-# O gerador grava entrada_carga.txt e os arquivos de dados ficticios.
+# Gera e processa 100000 instalações e 5000 chamados fictícios.
 carga: all
 	./gerador --dados 100000 8 5000 7
 	./central < entrada_carga.txt > /dev/null
 
 valgrind: all
-	./gerador 2000 6 1500 7 > e.txt
-	valgrind --leak-check=full --show-leak-kinds=all --errors-for-leak-kinds=all --error-exitcode=1 ./central < e.txt > /dev/null
+	./gerador 2000 6 1500 7 > build/e.txt
+	cd build && valgrind --leak-check=full --show-leak-kinds=all --errors-for-leak-kinds=all --error-exitcode=1 ../central < e.txt > /dev/null
 
 clean:
 	rm -rf $(OBJ_DIR) central central.exe gerador gerador.exe entrada.txt \

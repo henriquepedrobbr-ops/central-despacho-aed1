@@ -12,9 +12,7 @@ int terminal_interativo(void) {
 }
 
 void inicializar_terminal(void) {
-    // Ajusta a codepage do console pelas APIs do Windows.
-    // Evita system("chcp ..."), que com stdin redirecionado pode consumir
-    // a entrada antes do primeiro fgets e encerrar o programa em EOF.
+    // Ajusta a codepage sem executar comandos no stdin redirecionado.
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
 }
@@ -38,7 +36,6 @@ int terminal_interativo(void) {
 }
 
 void inicializar_terminal(void) {
-    // No Linux normalmente nao precisa de ajuste.
 }
 
 void limpar_tela(void) {

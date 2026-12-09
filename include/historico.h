@@ -12,7 +12,8 @@ typedef struct {
 } HistoricoChamados;
 
 void inicializar_historico(HistoricoChamados *hist);
-void registrar_no_historico(HistoricoChamados *hist, Chamado *chm);
+int registrar_no_historico(HistoricoChamados *hist, Chamado *chm);
+int percorrer_historico(const HistoricoChamados *hist, ListaDuplaVisitar visitar, void *contexto);
 
 size_t historico_total(const HistoricoChamados *hist);
 ListaDuplaIter *historico_iterador_inicio(const HistoricoChamados *hist);

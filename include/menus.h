@@ -6,10 +6,8 @@
 #include "equipes.h"
 #include "historico.h"
 
-// Cabecalho padrao dos menus, evitando repeticao das linhas de moldura.
 void imprimir_cabecalho(const char *cor, const char *titulo);
 
-// Banner e opcoes do menu principal (a leitura da opcao fica no main).
 void imprimir_menu_principal(void);
 
 void menu_instalacoes(ArvoreInstalacoes *arvore);

@@ -1,17 +1,4 @@
-// Gerador de dados fictícios para a Central de Despacho.
-//
-// Modo menu (padrão):
-//   ./gerador [instalacoes] [equipes] [chamados] [semente] > entrada.txt
-//   ./central < entrada.txt
-//
-// Modo dados (gera arquivos fictícios e um roteiro de carga):
-//   ./gerador --dados [instalacoes] [equipes] [chamados] [semente]
-//   ./central < entrada_carga.txt
-//
-// No modo dados são criados:
-//   instalacoes.txt, equipes.txt, chamados.txt  (dados para inspeção)
-//   entrada_carga.txt                           (roteiro consumido pela central)
-// Todos os nomes e números são fictícios.
+// Gera dados fictícios para os cenários do sistema.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -26,7 +13,6 @@ static const char *ESSENCIAIS[] = {"Hospital Ficticio", "Bomba Dagua Ficticia", 
 #define N_SOBRE (int)(sizeof(SOBRENOMES) / sizeof(SOBRENOMES[0]))
 #define N_ESS (int)(sizeof(ESSENCIAIS) / sizeof(ESSENCIAIS[0]))
 
-// O gerador não inclui os cabeçalhos do sistema; o limite precisa ser repetido aqui.
 #define TAM_NOME_TITULAR 64
 
 typedef struct {
@@ -71,14 +57,12 @@ static int *gerar_ucs(int ni) {
     return ucs;
 }
 
-// Modo tradicional: imprime o roteiro completo de um operador nos menus.
 static void emitir_menu(int ni, int ne, int nc, unsigned seed) {
     srand(seed);
 
     int *ucs = gerar_ucs(ni);
     if (ucs == NULL) return;
 
-    // --- Cadastros (menu 3) ---
     printf("3\n1\n");                                   // Gestao -> Instalacoes
     for (int i = 0; i < ni; i++) {
         int tipo = 1 + rand() % 4;
@@ -102,7 +86,6 @@ static void emitir_menu(int ni, int ne, int nc, unsigned seed) {
     printf("2\n3\nEquipe 01\n0\n");                     // lista, consulta por nome e volta
     printf("0\n");                                      // volta ao menu principal
 
-    // --- Fase de abertura (menu 1) ---
     printf("1\n");
     int primeira = -1;
     for (int i = 0; i < nc; i++) {
@@ -121,7 +104,6 @@ static void emitir_menu(int ni, int ne, int nc, unsigned seed) {
     // Cancela o primeiro chamado (garante historico nao vazio)
     printf("1\n3\n%d\n5\n0\n", primeira);
 
-    // --- Fase de atendimento (menu 2) ---
     printf("2\n");
     for (int r = 0; r < nc; r++) {
         printf("1\n");
@@ -133,10 +115,9 @@ static void emitir_menu(int ni, int ne, int nc, unsigned seed) {
     for (int e = 1; e <= ne; e++) printf("4\nEquipe %02d\n", e);
     printf("2\n0\n");
 
-    // --- Consulta equipe por UC (menu 3 -> 2 -> 4) ---
+    // Consulta a equipe que atende a primeira UC.
     printf("3\n2\n4\n%d\n0\n", primeira);
 
-    // --- Historico e consultas (menu 3 -> 3) ---
     printf("3\n");
     printf("1\n2\n2\n1\n0\n");                          // navega: proxima, proxima, anterior, sai
     printf("2\nEquipe 01\n");
@@ -158,7 +139,6 @@ static int abrir_arquivo(const char *nome, FILE **saida) {
     return 1;
 }
 
-// Modo --dados: grava arquivos fictícios e o roteiro de carga completo.
 static int emitir_dados(int ni, int ne, int nc, unsigned seed) {
     srand(seed);
 
@@ -237,28 +217,25 @@ static int emitir_dados(int ni, int ne, int nc, unsigned seed) {
         return 1;
     }
 
-    // Cadastro de todas as instalações.
     fprintf(saida, "3\n1\n");
     for (int i = 0; i < ni; i++) {
         fprintf(saida, "1\n%d\n%s\n%d\n", instalacoes[i].uc, instalacoes[i].titular, instalacoes[i].tipo);
     }
     fprintf(saida, "0\n");
 
-    // Cadastro das equipes.
     fprintf(saida, "2\n");
     for (int e = 0; e < ne; e++) {
         fprintf(saida, "1\n%s\n%d\n", equipes[e].nome, equipes[e].tipo);
     }
     fprintf(saida, "0\n0\n");
 
-    // Abertura de todos os chamados.
     fprintf(saida, "1\n");
     for (int c = 0; c < nc; c++) {
         fprintf(saida, "1\n%d\n%d\n", chamados[c].uc, chamados[c].tipo);
     }
     fprintf(saida, "0\n");
 
-    // Despacho e encerramento em rodadas: uma equipe por vez, depois todas concluem.
+    // Despacha uma equipe por rodada e conclui todos os atendimentos.
     fprintf(saida, "2\n");
     for (int r = 0; r < nc; r++) {
         fprintf(saida, "1\n");
