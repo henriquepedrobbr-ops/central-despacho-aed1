@@ -3,16 +3,12 @@
 
 #include "estruturas.h"
 #include "instalacoes.h"
+#include "fila.h"
 
 #define NUM_NIVEIS_URGENCIA 3
 
 typedef struct {
-    Chamado *inicio;
-    Chamado *fim;
-} FilaChamados;
-
-typedef struct {
-    FilaChamados filas[NUM_NIVEIS_URGENCIA];
+    Fila *filas[NUM_NIVEIS_URGENCIA];
 } CentralChamados;
 
 void inicializar_central_chamados(CentralChamados *central);

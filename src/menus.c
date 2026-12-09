@@ -203,6 +203,69 @@ void menu_equipes(GestaoEquipes *gestao) {
     } while (opcao != 0);
 }
 
+static void navegar_historico_menu(const HistoricoChamados *hist) {
+    size_t total = historico_total(hist);
+    if (total == 0) {
+        printf("\nO historico de atendimentos esta vazio.\n");
+        return;
+    }
+
+    ListaDuplaIter *inicio_pagina = historico_iterador_inicio(hist);
+    if (inicio_pagina == NULL) {
+        printf("\nErro de alocacao ao abrir historico.\n");
+        return;
+    }
+
+    int pagina = 1;
+    int total_paginas = (int) ((total + ITENS_POR_PAGINA - 1) / ITENS_POR_PAGINA);
+    int opcao;
+
+    do {
+        printf("\n==================================================\n");
+        printf("   HISTORICO DE CHAMADOS - Pagina %d de %d (Total: %zu)\n",
+               pagina, total_paginas, total);
+        printf("==================================================\n");
+
+        ListaDuplaIter *cursor = lista_dupla_iter_clonar(inicio_pagina);
+        if (cursor == NULL) {
+            break;
+        }
+        for (int i = 0; i < ITENS_POR_PAGINA && lista_dupla_iter_valido(cursor); i++) {
+            printf("%d. ", (pagina - 1) * ITENS_POR_PAGINA + i + 1);
+            historico_imprimir_chamado((const Chamado *) lista_dupla_iter_dado(cursor));
+            lista_dupla_iter_avancar(cursor);
+        }
+        lista_dupla_iter_destruir(cursor);
+
+        printf("\nNavegacao: [1] Pagina Anterior | [2] Proxima Pagina | [0] Sair\n");
+        if (!ler_int("Escolha: ", 0, 2, &opcao)) {
+            break;
+        }
+
+        if (opcao == 1) {
+            if (pagina > 1) {
+                for (int i = 0; i < ITENS_POR_PAGINA; i++) {
+                    lista_dupla_iter_recuar(inicio_pagina);
+                }
+                pagina--;
+            } else {
+                printf("Voce ja esta na primeira pagina.\n");
+            }
+        } else if (opcao == 2) {
+            if (pagina < total_paginas) {
+                for (int i = 0; i < ITENS_POR_PAGINA; i++) {
+                    lista_dupla_iter_avancar(inicio_pagina);
+                }
+                pagina++;
+            } else {
+                printf("Voce ja esta na ultima pagina.\n");
+            }
+        }
+    } while (opcao != 0);
+
+    lista_dupla_iter_destruir(inicio_pagina);
+}
+
 void menu_historico(HistoricoChamados *historico) {
     int opcao;
 
@@ -219,7 +282,7 @@ void menu_historico(HistoricoChamados *historico) {
         }
 
         if (opcao == 1) {
-            navegar_historico(historico);
+            navegar_historico_menu(historico);
 
         } else if (opcao == 2) {
             char nome_equipe[50];

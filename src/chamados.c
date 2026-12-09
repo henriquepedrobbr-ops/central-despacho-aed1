@@ -20,55 +20,57 @@ TipoEquipe tipo_equipe_necessario(TipoChamado tipo) {
     return EQP_REDE;
 }
 
-// O proprio Chamado serve de no da fila: so os ponteiros mudam.
-static void enfileirar(FilaChamados *fila, Chamado *chm) {
-    chm->prox = NULL;
-    chm->ant = NULL;
-    if (fila->fim == NULL) {
-        fila->inicio = chm;
-    } else {
-        fila->fim->prox = chm;
-    }
-    fila->fim = chm;
-}
-
-// Tira o chamado da fila sem liberar a memoria dele.
-static void desligar_no(FilaChamados *fila, Chamado *anterior, Chamado *atual) {
-    if (anterior == NULL) {
-        fila->inicio = atual->prox;
-    } else {
-        anterior->prox = atual->prox;
-    }
-    if (atual == fila->fim) {
-        fila->fim = anterior;
+static void restaurar_fila(Fila *destino, Fila *aux) {
+    while (!fila_vazia(aux)) {
+        fila_enfileirar(destino, fila_desenfileirar(aux));
     }
 }
 
 void inicializar_central_chamados(CentralChamados *central) {
+    if (central == NULL) {
+        return;
+    }
     for (int i = 0; i < NUM_NIVEIS_URGENCIA; i++) {
-        central->filas[i].inicio = NULL;
-        central->filas[i].fim = NULL;
+        central->filas[i] = fila_criar();
     }
 }
 
 int existe_chamado_pendente(CentralChamados *central, ArvoreInstalacoes *arvore_instalacoes, int uc) {
-    if (!verificar_chamado_ativo_instalacao(arvore_instalacoes, uc)) {
+    if (central == NULL || !verificar_chamado_ativo_instalacao(arvore_instalacoes, uc)) {
         return 0;
     }
 
+    Fila *aux = fila_criar();
+    if (aux == NULL) {
+        return 0;
+    }
+
+    int encontrou = 0;
     for (int i = 0; i < NUM_NIVEIS_URGENCIA; i++) {
-        Chamado *atual = central->filas[i].inicio;
-        while (atual != NULL) {
-            if (atual->uc_instalacao == uc) {
-                return 1;
+        Fila *fila = central->filas[i];
+        while (!fila_vazia(fila)) {
+            Chamado *chm = (Chamado *) fila_desenfileirar(fila);
+            if (chm->uc_instalacao == uc) {
+                encontrou = 1;
             }
-            atual = atual->prox;
+            fila_enfileirar(aux, chm);
+        }
+        restaurar_fila(fila, aux);
+        if (encontrou) {
+            break;
         }
     }
-    return 0;
+
+    fila_destruir(aux, NULL);
+    return encontrou;
 }
 
 Chamado* abrir_chamado(CentralChamados *central, ArvoreInstalacoes *arvore_instalacoes, int uc, TipoChamado tipo, int *codigo_erro) {
+    if (central == NULL || arvore_instalacoes == NULL) {
+        *codigo_erro = 3;
+        return NULL;
+    }
+
     Instalacao *inst = buscar_instalacao(arvore_instalacoes, uc);
     if (inst == NULL) {
         *codigo_erro = 1;
@@ -93,20 +95,24 @@ Chamado* abrir_chamado(CentralChamados *central, ArvoreInstalacoes *arvore_insta
     novo->nome_equipe[0] = '\0';
     novo->status = STATUS_CHM_ABERTO;
 
+    if (!fila_enfileirar(central->filas[novo->urgencia - 1], novo)) {
+        free(novo);
+        *codigo_erro = 3;
+        return NULL;
+    }
+
     marcar_instalacao_sem_energia(arvore_instalacoes, inst);
     marcar_instalacao_com_chamado(inst);
-
-    enfileirar(&central->filas[novo->urgencia - 1], novo);
 
     *codigo_erro = 0;
     return novo;
 }
 
 Chamado* consultar_chamado_nivel(CentralChamados *central, int nivel) {
-    if (nivel < 0 || nivel >= NUM_NIVEIS_URGENCIA) {
+    if (central == NULL || nivel < 0 || nivel >= NUM_NIVEIS_URGENCIA) {
         return NULL;
     }
-    return central->filas[nivel].inicio;
+    return (Chamado *) fila_frente(central->filas[nivel]);
 }
 
 Chamado* consultar_proximo_chamado(CentralChamados *central) {
@@ -120,22 +126,10 @@ Chamado* consultar_proximo_chamado(CentralChamados *central) {
 }
 
 Chamado* remover_chamado_nivel(CentralChamados *central, int nivel) {
-    if (nivel < 0 || nivel >= NUM_NIVEIS_URGENCIA) {
+    if (central == NULL || nivel < 0 || nivel >= NUM_NIVEIS_URGENCIA) {
         return NULL;
     }
-
-    FilaChamados *fila = &central->filas[nivel];
-    if (fila->inicio == NULL) {
-        return NULL;
-    }
-
-    Chamado *chm = fila->inicio;
-    desligar_no(fila, NULL, chm);
-
-    // O mesmo no sera religado no historico depois do encerramento.
-    chm->prox = NULL;
-    chm->ant = NULL;
-    return chm;
+    return (Chamado *) fila_desenfileirar(central->filas[nivel]);
 }
 
 Chamado* remover_proximo_chamado(CentralChamados *central) {
@@ -149,48 +143,76 @@ Chamado* remover_proximo_chamado(CentralChamados *central) {
 }
 
 Chamado* cancelar_chamado(CentralChamados *central, ArvoreInstalacoes *arvore_instalacoes, int uc) {
+    if (central == NULL) {
+        return NULL;
+    }
+
     Instalacao *inst = buscar_instalacao(arvore_instalacoes, uc);
     if (inst == NULL || !instalacao_tem_chamado(inst)) {
         return NULL;
     }
 
+    Fila *aux = fila_criar();
+    if (aux == NULL) {
+        return NULL;
+    }
+
+    Chamado *cancelado = NULL;
     for (int i = 0; i < NUM_NIVEIS_URGENCIA; i++) {
-        FilaChamados *fila = &central->filas[i];
-        Chamado *atual = fila->inicio;
-        Chamado *anterior = NULL;
-
-        while (atual != NULL) {
-            if (atual->uc_instalacao == uc) {
-                desligar_no(fila, anterior, atual);
-                atual->prox = NULL;
-                atual->ant = NULL;
-
-                atual->status = STATUS_CHM_CANCELADO;
-                marcar_instalacao_com_energia(arvore_instalacoes, inst);
-                marcar_instalacao_sem_chamado(inst);
-                return atual; // o main manda esse chamado para o historico
+        Fila *fila = central->filas[i];
+        while (!fila_vazia(fila)) {
+            Chamado *chm = (Chamado *) fila_desenfileirar(fila);
+            if (cancelado == NULL && chm->uc_instalacao == uc) {
+                cancelado = chm;
+            } else {
+                fila_enfileirar(aux, chm);
             }
-            anterior = atual;
-            atual = atual->prox;
+        }
+        restaurar_fila(fila, aux);
+        if (cancelado != NULL) {
+            break;
         }
     }
-    return NULL;
+
+    fila_destruir(aux, NULL);
+
+    if (cancelado != NULL) {
+        cancelado->status = STATUS_CHM_CANCELADO;
+        marcar_instalacao_com_energia(arvore_instalacoes, inst);
+        marcar_instalacao_sem_chamado(inst);
+    }
+
+    return cancelado;
 }
 
 void listar_chamados_pendentes(CentralChamados *central) {
-    int encontrou = 0;
+    if (central == NULL) {
+        printf("Nenhum chamado pendente na fila.\n");
+        return;
+    }
 
+    Fila *aux = fila_criar();
+    if (aux == NULL) {
+        printf("Erro de alocacao ao listar chamados.\n");
+        return;
+    }
+
+    int encontrou = 0;
     for (int i = 0; i < NUM_NIVEIS_URGENCIA; i++) {
-        Chamado *atual = central->filas[i].inicio;
-        while (atual != NULL) {
+        Fila *fila = central->filas[i];
+        while (!fila_vazia(fila)) {
+            Chamado *chm = (Chamado *) fila_desenfileirar(fila);
             encontrou = 1;
             printf("[Urgencia %d] UC: %d | Problema: %s\n",
-                   atual->urgencia,
-                   atual->uc_instalacao,
-                   nome_tipo_chamado(atual->tipo));
-            atual = atual->prox;
+                   chm->urgencia,
+                   chm->uc_instalacao,
+                   nome_tipo_chamado(chm->tipo));
+            fila_enfileirar(aux, chm);
         }
+        restaurar_fila(fila, aux);
     }
+
+    fila_destruir(aux, NULL);
 
     if (!encontrou) {
         printf("Nenhum chamado pendente na fila.\n");
@@ -198,14 +220,16 @@ void listar_chamados_pendentes(CentralChamados *central) {
 }
 
 void liberar_central_chamados(CentralChamados *central) {
+    if (central == NULL) {
+        return;
+    }
     for (int i = 0; i < NUM_NIVEIS_URGENCIA; i++) {
-        Chamado *atual = central->filas[i].inicio;
-        while (atual != NULL) {
-            Chamado *prox = atual->prox;
-            free(atual);
-            atual = prox;
+        if (central->filas[i] != NULL) {
+            while (!fila_vazia(central->filas[i])) {
+                free(fila_desenfileirar(central->filas[i]));
+            }
+            fila_destruir(central->filas[i], NULL);
+            central->filas[i] = NULL;
         }
-        central->filas[i].inicio = NULL;
-        central->filas[i].fim = NULL;
     }
 }

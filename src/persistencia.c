@@ -23,24 +23,24 @@ typedef struct {
     uint32_t chamados;
 } CabecalhoDados;
 
-static uint32_t contar_equipes_lista(NoEquipe *no) {
-    uint32_t total = 0;
-    while (no != NULL) {
-        total++;
-        no = no->prox;
-    }
-    return total;
-}
-
 static uint32_t contar_chamados(CentralChamados *central) {
+    Fila *aux = fila_criar();
+    if (aux == NULL) return 0;
+
     uint32_t total = 0;
     for (int i = 0; i < NUM_NIVEIS_URGENCIA; i++) {
-        Chamado *chm = central->filas[i].inicio;
-        while (chm != NULL) {
+        Fila *fila = central->filas[i];
+        while (!fila_vazia(fila)) {
+            void *chm = fila_desenfileirar(fila);
             total++;
-            chm = chm->prox;
+            fila_enfileirar(aux, chm);
+        }
+        while (!fila_vazia(aux)) {
+            fila_enfileirar(fila, fila_desenfileirar(aux));
         }
     }
+
+    fila_destruir(aux, NULL);
     return total;
 }
 
@@ -58,30 +58,46 @@ static int gravar_instalacao_cb(void *dado, void *contexto) {
     return 1;
 }
 
-static int gravar_lista_equipes(FILE *arquivo, NoEquipe *no) {
-    while (no != NULL) {
-        int32_t tipo = (int32_t) no->dados->tipo;
-        if (fwrite(no->dados->nome, sizeof no->dados->nome, 1, arquivo) != 1 ||
-            fwrite(&tipo, sizeof tipo, 1, arquivo) != 1) return 0;
-        no = no->prox;
+static int gravar_equipe_cb(void *dado, void *contexto) {
+    const Equipe *eq = (const Equipe *) dado;
+    FILE *arquivo = (FILE *) contexto;
+
+    int32_t tipo = (int32_t) eq->tipo;
+    if (fwrite(eq->nome, sizeof eq->nome, 1, arquivo) != 1 ||
+        fwrite(&tipo, sizeof tipo, 1, arquivo) != 1) {
+        return 0;
     }
     return 1;
 }
 
 static int gravar_chamados(FILE *arquivo, CentralChamados *central) {
+    Fila *aux = fila_criar();
+    if (aux == NULL) return 0;
+
+    int ok = 1;
     for (int i = 0; i < NUM_NIVEIS_URGENCIA; i++) {
-        Chamado *chm = central->filas[i].inicio;
-        while (chm != NULL) {
-            int32_t uc = (int32_t) chm->uc_instalacao;
-            int32_t tipo = (int32_t) chm->tipo;
-            int32_t urgencia = (int32_t) chm->urgencia;
-            if (fwrite(&uc, sizeof uc, 1, arquivo) != 1 ||
-                fwrite(&tipo, sizeof tipo, 1, arquivo) != 1 ||
-                fwrite(&urgencia, sizeof urgencia, 1, arquivo) != 1) return 0;
-            chm = chm->prox;
+        Fila *fila = central->filas[i];
+        while (!fila_vazia(fila)) {
+            Chamado *chm = (Chamado *) fila_desenfileirar(fila);
+            if (ok) {
+                int32_t uc = (int32_t) chm->uc_instalacao;
+                int32_t tipo = (int32_t) chm->tipo;
+                int32_t urgencia = (int32_t) chm->urgencia;
+                if (fwrite(&uc, sizeof uc, 1, arquivo) != 1 ||
+                    fwrite(&tipo, sizeof tipo, 1, arquivo) != 1 ||
+                    fwrite(&urgencia, sizeof urgencia, 1, arquivo) != 1) {
+                    ok = 0;
+                }
+            }
+            fila_enfileirar(aux, chm);
+        }
+        while (!fila_vazia(aux)) {
+            fila_enfileirar(fila, fila_desenfileirar(aux));
         }
     }
-    return 1;
+
+    fila_destruir(aux, NULL);
+    return ok;
 }
 
 int salvar_dados(ArvoreInstalacoes *arvore, GestaoEquipes *equipes,
@@ -93,14 +109,14 @@ int salvar_dados(ArvoreInstalacoes *arvore, GestaoEquipes *equipes,
     memcpy(cabecalho.magic, assinatura, sizeof assinatura);
     cabecalho.versao = VERSAO_DADOS;
     cabecalho.instalacoes = (uint32_t) contar_total_instalacoes(arvore);
-    cabecalho.equipes = contar_equipes_lista(equipes->disp_inicio) +
-                         contar_equipes_lista(equipes->atend_inicio);
+    cabecalho.equipes = (uint32_t) (lista_tamanho(equipes->lista_equipes_disponiveis) +
+                                    lista_tamanho(equipes->lista_equipes_ocupadas));
     cabecalho.chamados = contar_chamados(central);
 
     int ok = fwrite(&cabecalho, sizeof cabecalho, 1, arquivo) == 1 &&
              percorrer_instalacoes(arvore, gravar_instalacao_cb, arquivo) &&
-             gravar_lista_equipes(arquivo, equipes->disp_inicio) &&
-             gravar_lista_equipes(arquivo, equipes->atend_inicio) &&
+             lista_percorrer(equipes->lista_equipes_disponiveis, gravar_equipe_cb, arquivo) &&
+             lista_percorrer(equipes->lista_equipes_ocupadas, gravar_equipe_cb, arquivo) &&
              gravar_chamados(arquivo, central);
     if (fclose(arquivo) != 0) ok = 0;
     if (!ok) {
@@ -197,14 +213,12 @@ static int ler_chamados(FILE *arquivo, uint32_t total, ArvoreInstalacoes *arvore
         chm->urgencia = (UrgenciaChamado) urgencia;
         chm->nome_equipe[0] = '\0';
         chm->status = STATUS_CHM_ABERTO;
-        chm->prox = NULL;
-        chm->ant = NULL;
+        if (!fila_enfileirar(central->filas[urgencia - 1], chm)) {
+            free(chm);
+            return 0;
+        }
         marcar_instalacao_sem_energia(arvore, inst);
         marcar_instalacao_com_chamado(inst);
-        FilaChamados *fila = &central->filas[urgencia - 1];
-        if (fila->fim == NULL) fila->inicio = chm;
-        else fila->fim->prox = chm;
-        fila->fim = chm;
     }
     return 1;
 }

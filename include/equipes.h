@@ -4,17 +4,11 @@
 #include "estruturas.h"
 #include "instalacoes.h"
 #include "chamados.h"
-
-typedef struct no_equipe {
-    Equipe *dados;
-    struct no_equipe *prox;
-} NoEquipe;
+#include "lista.h"
 
 typedef struct {
-    NoEquipe *disp_inicio;
-    NoEquipe *disp_fim;
-    NoEquipe *atend_inicio;
-    NoEquipe *atend_fim;
+    Lista *lista_equipes_disponiveis;
+    Lista *lista_equipes_ocupadas;
 } GestaoEquipes;
 
 void inicializar_gestao_equipes(GestaoEquipes *gestao);

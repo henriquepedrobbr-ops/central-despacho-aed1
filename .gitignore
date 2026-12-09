@@ -13,3 +13,5 @@ chamados.txt
 e.txt
 central.bin
 central.bin.tmp
+__pycache__/
+*.pyc

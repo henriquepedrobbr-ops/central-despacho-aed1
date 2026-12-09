@@ -73,11 +73,6 @@ struct chamado {
     UrgenciaChamado urgencia;
     char nome_equipe[50];
     StatusChamado status;
-
-    // Encadeamento reaproveitado: primeiro na fila de urgencia e,
-    // depois, na lista duplamente encadeada do historico.
-    struct chamado *prox;
-    struct chamado *ant;
 };
 
 #endif

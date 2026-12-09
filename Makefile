@@ -5,10 +5,12 @@ INC_DIR  = include
 TEST_DIR = tests
 OBJ_DIR  = build
 
-SRCS    = $(SRC_DIR)/main.c $(SRC_DIR)/avl.c $(SRC_DIR)/instalacoes.c \
-          $(SRC_DIR)/chamados.c $(SRC_DIR)/equipes.c $(SRC_DIR)/historico.c \
-          $(SRC_DIR)/entrada.c $(SRC_DIR)/nomes.c $(SRC_DIR)/terminal.c \
-          $(SRC_DIR)/menus.c $(SRC_DIR)/persistencia.c
+# Camadas da arquitetura: TADs genericos, Dominio e Interface/IO.
+TAD_SRCS = $(SRC_DIR)/avl.c $(SRC_DIR)/fila.c $(SRC_DIR)/lista.c $(SRC_DIR)/lista_dupla.c
+DOM_SRCS = $(SRC_DIR)/instalacoes.c $(SRC_DIR)/equipes.c $(SRC_DIR)/chamados.c $(SRC_DIR)/historico.c
+IO_SRCS  = $(SRC_DIR)/main.c $(SRC_DIR)/menus.c $(SRC_DIR)/entrada.c \
+           $(SRC_DIR)/nomes.c $(SRC_DIR)/terminal.c $(SRC_DIR)/persistencia.c
+SRCS     = $(TAD_SRCS) $(DOM_SRCS) $(IO_SRCS)
 OBJS    = $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(SRCS))
 GEN_OBJ = $(OBJ_DIR)/gerador.o
 WINDRES ?= windres

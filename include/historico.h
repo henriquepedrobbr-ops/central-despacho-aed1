@@ -1,27 +1,27 @@
 #ifndef HISTORICO_H
 #define HISTORICO_H
 
+#include <stddef.h>
 #include "estruturas.h"
+#include "lista_dupla.h"
 
 #define ITENS_POR_PAGINA 5
 
-// O proprio Chamado e o no da lista duplamente encadeada do historico.
 typedef struct {
-    Chamado *inicio;
-    Chamado *fim;
-    int total;
+    ListaDupla *lista;
 } HistoricoChamados;
 
 void inicializar_historico(HistoricoChamados *hist);
-
-// Reaproveita o mesmo no do chamado; nao aloca memoria.
 void registrar_no_historico(HistoricoChamados *hist, Chamado *chm);
-void navegar_historico(HistoricoChamados *hist);
 
-void consultar_historico_por_equipe(HistoricoChamados *hist, const char *nome_equipe);
-void consultar_historico_por_uc(HistoricoChamados *hist, int uc);
-void consultar_historico_cancelados(HistoricoChamados *hist);
-void consultar_historico_por_tipo(HistoricoChamados *hist, TipoChamado tipo);
+size_t historico_total(const HistoricoChamados *hist);
+ListaDuplaIter *historico_iterador_inicio(const HistoricoChamados *hist);
+void historico_imprimir_chamado(const Chamado *chm);
+
+void consultar_historico_por_equipe(const HistoricoChamados *hist, const char *nome_equipe);
+void consultar_historico_por_uc(const HistoricoChamados *hist, int uc);
+void consultar_historico_cancelados(const HistoricoChamados *hist);
+void consultar_historico_por_tipo(const HistoricoChamados *hist, TipoChamado tipo);
 
 void liberar_historico(HistoricoChamados *hist);
 
